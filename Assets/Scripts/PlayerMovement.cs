@@ -15,6 +15,11 @@ public class PlayerMovement : MonoBehaviour
     int lane = 1;                    // 0 = left, 1 = middle, 2 = right
     float centerX, startY, velocityY;
 
+    //add
+    public float CenterX { get { return centerX; } }
+    public float GroundY { get { return startY; } }
+    //new
+
     public bool IsGrounded { get; private set; } = true;
     public float VerticalVelocity => velocityY;
     public float LateralVelocity { get; private set; }

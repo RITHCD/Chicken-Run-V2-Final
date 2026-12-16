@@ -15,6 +15,7 @@ public class SegmentGenerator : MonoBehaviour
 
     void Start()
     {
+        //Prepare the next road position
         nextZ = startSegment.position.z + segmentLength;
     }
 
@@ -34,8 +35,9 @@ public class SegmentGenerator : MonoBehaviour
     }
 
     void Spawn()
-    {
+    {//Choose a random road
         GameObject prefab = segments[Random.Range(0, segments.Length)];
+        //Put the road in the correct position
         Vector3 pos = new Vector3(startSegment.position.x, startSegment.position.y, nextZ);
         spawned.Add(Instantiate(prefab, pos, Quaternion.identity));
         nextZ += segmentLength;
