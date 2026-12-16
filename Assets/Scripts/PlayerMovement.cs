@@ -15,6 +15,10 @@ public class PlayerMovement : MonoBehaviour
     int lane = 1;                    // 0 = left, 1 = middle, 2 = right
     float centerX, startY, velocityY;
 
+    public bool IsGrounded { get; private set; } = true;
+    public float VerticalVelocity => velocityY;
+    public float LateralVelocity { get; private set; }
+
     void Start()
     {
         startY = transform.position.y;
@@ -36,6 +40,7 @@ public class PlayerMovement : MonoBehaviour
         if (Input.GetKeyDown(KeyCode.D) || Input.GetKeyDown(KeyCode.RightArrow)) lane = Mathf.Min(2, lane + 1);
 
         Vector3 pos = transform.position;
+        float prevX = pos.x;
         pos.x = Mathf.MoveTowards(pos.x, centerX + (lane - 1) * laneDistance, horizontalSpeed * Time.deltaTime);
 
         bool onGround = pos.y <= startY + 0.01f;
@@ -45,6 +50,9 @@ public class PlayerMovement : MonoBehaviour
         velocityY -= gravity * Time.deltaTime;
         pos.y += velocityY * Time.deltaTime;
         if (pos.y <= startY) { pos.y = startY; velocityY = 0f; }
+
+        LateralVelocity = Time.deltaTime > 0f ? (pos.x - prevX) / Time.deltaTime : 0f;
+        IsGrounded = pos.y <= startY + 0.01f;
 
         transform.position = pos;
     }
