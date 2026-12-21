@@ -4,8 +4,8 @@ public class PlayerMovement : MonoBehaviour
 {
     public float playerSpeed = 12;
     public float horizontalSpeed = 10;
-    public float jumpForce = 8;
-    public float gravity = 20f;
+    public float jumpForce = 22f;
+    public float gravity = 38f;
 
     [Header("Lanes")]
     public Renderer road;            // drag the road object here (optional)
@@ -23,6 +23,7 @@ public class PlayerMovement : MonoBehaviour
     public bool IsGrounded { get; private set; } = true;
     public float VerticalVelocity => velocityY;
     public float LateralVelocity { get; private set; }
+    public event System.Action<int> OnTurn; // -1 = left, +1 = right
 
     void Start()
     {
@@ -41,8 +42,11 @@ public class PlayerMovement : MonoBehaviour
     {
         transform.Translate(Vector3.forward * playerSpeed * Time.deltaTime, Space.World);
 
+        int previousLane = lane;
         if (Input.GetKeyDown(KeyCode.A) || Input.GetKeyDown(KeyCode.LeftArrow)) lane = Mathf.Max(0, lane - 1);
         if (Input.GetKeyDown(KeyCode.D) || Input.GetKeyDown(KeyCode.RightArrow)) lane = Mathf.Min(2, lane + 1);
+        if (lane != previousLane)
+            OnTurn?.Invoke(lane > previousLane ? 1 : -1);
 
         Vector3 pos = transform.position;
         float prevX = pos.x;

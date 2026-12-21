@@ -16,15 +16,27 @@ public class ChickenAnimator : MonoBehaviour
     public float yawAngle = 10f;
     public float bankSmooth = 12f;
 
+    [Header("Turn Look Animation")]
+    public float turnLookAngle = 45f;
+    public float turnInDuration = 0.09f;
+    public float turnHoldDuration = 0.05f;
+    public float turnReturnDuration = 0.22f;
+
     private PlayerMovement movement;
     private Animation legacyAnim;
     private Animator mecanimAnimator;
     private string currentClip;
     private float currentBank;
+    private float turnTimer = -1f;
+    private float startTurnYaw;
+    private float peakTurnYaw;
+    private float currentTurnYaw;
 
     void Start()
     {
         movement = GetComponent<PlayerMovement>();
+        if (movement != null)
+            movement.OnTurn += HandleTurn;
 
         if (modelRoot == null)
             modelRoot = transform.Find("ChickenModel");
@@ -68,17 +80,63 @@ public class ChickenAnimator : MonoBehaviour
 
         PlayAnimation(targetClip, immediate: false);
 
-        // Subtle lean & turn when switching lanes
+        // Turn left/right then smoothly look back forward
+        if (turnTimer >= 0f)
+        {
+            turnTimer += Time.deltaTime;
+            float inEnd = Mathf.Max(0.001f, turnInDuration);
+            float holdEnd = inEnd + Mathf.Max(0f, turnHoldDuration);
+            float totalEnd = holdEnd + Mathf.Max(0.001f, turnReturnDuration);
+
+            if (turnTimer < inEnd)
+            {
+                float t = Mathf.Clamp01(turnTimer / inEnd);
+                float eased = 1f - (1f - t) * (1f - t); // snappy ease-out toward the side
+                currentTurnYaw = Mathf.Lerp(startTurnYaw, peakTurnYaw, eased);
+            }
+            else if (turnTimer < holdEnd)
+            {
+                currentTurnYaw = peakTurnYaw;
+            }
+            else if (turnTimer < totalEnd)
+            {
+                float t = Mathf.Clamp01((turnTimer - holdEnd) / (totalEnd - holdEnd));
+                float eased = Mathf.SmoothStep(0f, 1f, t); // smooth return to facing forward
+                currentTurnYaw = Mathf.Lerp(peakTurnYaw, 0f, eased);
+            }
+            else
+            {
+                currentTurnYaw = 0f;
+                turnTimer = -1f;
+            }
+        }
+
+        // Subtle side lean synced with turn & lane switch
         float targetBank = 0f;
-        if (movement.horizontalSpeed > 0.01f)
+        if (turnLookAngle > 0.01f && Mathf.Abs(currentTurnYaw) > 0.01f)
+            targetBank = Mathf.Clamp(currentTurnYaw / turnLookAngle, -1f, 1f);
+        else if (movement.horizontalSpeed > 0.01f)
             targetBank = Mathf.Clamp(movement.LateralVelocity / movement.horizontalSpeed, -1f, 1f);
 
         currentBank = Mathf.Lerp(currentBank, targetBank, bankSmooth * Time.deltaTime);
         modelRoot.localRotation = Quaternion.Euler(
             0f,
-            facingYawOffset + currentBank * yawAngle,
+            facingYawOffset + currentTurnYaw,
             -currentBank * bankAngle
         );
+    }
+
+    void OnDestroy()
+    {
+        if (movement != null)
+            movement.OnTurn -= HandleTurn;
+    }
+
+    void HandleTurn(int direction)
+    {
+        startTurnYaw = currentTurnYaw;
+        peakTurnYaw = direction * turnLookAngle;
+        turnTimer = 0f;
     }
 
     void ConfigureLegacyClip(string clipName, WrapMode wrapMode, float speed)
