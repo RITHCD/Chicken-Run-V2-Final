@@ -2,7 +2,10 @@ using UnityEngine;
 
 public class PlayerMovement : MonoBehaviour
 {
-    public float playerSpeed = 12;
+    public float playerSpeed = 12;                        // base speed (GameManager grows it 12 -> 32)
+    [HideInInspector] public float speedMultiplier = 1f;  // fox trip, mud, boost change this
+    public float CurrentSpeed { get { return playerSpeed * speedMultiplier; } }
+
     public float horizontalSpeed = 10;
     public float jumpForce = 22f;
     public float gravity = 38f;
@@ -15,10 +18,8 @@ public class PlayerMovement : MonoBehaviour
     int lane = 1;                    // 0 = left, 1 = middle, 2 = right
     float centerX, startY, velocityY;
 
-    //add
     public float CenterX { get { return centerX; } }
     public float GroundY { get { return startY; } }
-    //new
 
     public bool IsGrounded { get; private set; } = true;
     public float VerticalVelocity => velocityY;
@@ -40,7 +41,7 @@ public class PlayerMovement : MonoBehaviour
 
     void Update()
     {
-        transform.Translate(Vector3.forward * playerSpeed * Time.deltaTime, Space.World);
+        transform.Translate(Vector3.forward * CurrentSpeed * Time.deltaTime, Space.World);
 
         int previousLane = lane;
         if (Input.GetKeyDown(KeyCode.A) || Input.GetKeyDown(KeyCode.LeftArrow)) lane = Mathf.Max(0, lane - 1);

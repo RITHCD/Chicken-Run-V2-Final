@@ -16,21 +16,19 @@ public class FoxChase : MonoBehaviour
     public float slowFactor = 0.5f;    // chicken speed after a trip
     public float slowDuration = 1f;
     public float hitCooldown = 1f;     // ignore extra hits right after one
-    public float catchDelay = 1.5f;    // time before restart after the catch
-    public bool testKey = true;        // press F to simulate an obstacle hit
-    public bool startChasing = true;   // for testing: fox chases from the start
+    public float catchDelay = 1.5f;    // time before Game Over after the catch
+    public bool testKey = false;       // press F to simulate an obstacle hit (testing only)
+    public bool startChasing = false;  // testing only: fox chases from the start
 
     enum State { Hidden, Chasing, Leaving, Caught }
     State state = State.Hidden;
 
     float foxX, foxY, foxZ, velX;
     float timer, slowTimer, lastHit = -99f, restartTimer;
-    float originalSpeed;
 
     void Start()
     {
         foxY = fox.transform.position.y;           // fox keeps the height you placed it at
-        if (movement != null) originalSpeed = movement.playerSpeed;
         fox.SetActive(false);
         if (startChasing) PlayerHit();
     }
@@ -64,7 +62,7 @@ public class FoxChase : MonoBehaviour
 
             if (movement != null)
             {
-                movement.playerSpeed = originalSpeed * slowFactor;
+                movement.speedMultiplier = slowFactor;
                 slowTimer = slowDuration;
             }
         }
@@ -81,7 +79,7 @@ public class FoxChase : MonoBehaviour
         {
             slowTimer -= dt;
             if (slowTimer <= 0f && movement != null && state != State.Caught)
-                movement.playerSpeed = originalSpeed;
+                movement.speedMultiplier = 1f;
         }
 
         switch (state)
@@ -94,7 +92,8 @@ public class FoxChase : MonoBehaviour
 
             case State.Leaving:
                 // fox runs slower than the chicken, so it drops behind
-                foxZ += (originalSpeed - leaveSpeed) * dt;
+                float chickenSpeed = movement != null ? movement.playerSpeed : 12f;
+                foxZ += (chickenSpeed - leaveSpeed) * dt;
                 if (player.position.z - foxZ > leaveDistance)
                 {
                     state = State.Hidden;
@@ -106,7 +105,10 @@ public class FoxChase : MonoBehaviour
                 foxZ = Mathf.MoveTowards(foxZ, player.position.z, 40f * dt);
                 restartTimer -= dt;
                 if (restartTimer <= 0f)
-                    SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
+                {
+                    if (GameManager.Instance != null) GameManager.Instance.GameOver();
+                    else SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
+                }
                 break;
         }
 

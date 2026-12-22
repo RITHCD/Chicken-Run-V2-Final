@@ -205,7 +205,7 @@ public class RewardManager : MonoBehaviour
         GUIStyle s = new GUIStyle(GUI.skin.label) { fontSize = 28, fontStyle = FontStyle.Bold };
         s.normal.textColor = Color.white;
 
-        GUI.Label(new Rect(20, 20, 600, 40), "Eggs: " + Eggs + "    Score: " + Score, s);
+      GUI.Label(new Rect(20, 20, 600, 40), "Eggs: " + Eggs + "    Score: " + (GameManager.Instance != null ? GameManager.Instance.TotalScore : Score), s);
         if (ShieldOn) GUI.Label(new Rect(20, 60, 600, 40), "Shield ON", s);
         if (DoubleLeft > 0f) GUI.Label(new Rect(20, 100, 600, 40), "x2 Egg Reward " + Mathf.CeilToInt(DoubleLeft) + "s", s);
         if (messageTimer > 0f) GUI.Label(new Rect(20, 140, 800, 40), message, s);
