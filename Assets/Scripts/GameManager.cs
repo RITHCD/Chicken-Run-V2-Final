@@ -4,7 +4,7 @@ using UnityEngine.SceneManagement;
 
 public enum GameState { Menu, Playing, GameOver }
 
-// One GameManager in Main Scene. Controls: start, speed growth, score, best score, game over.
+// One GameManager in Main Scene. Controls: start, score, best score, game over.
 public class GameManager : MonoBehaviour
 {
     public static GameManager Instance { get; private set; }
@@ -22,11 +22,6 @@ public class GameManager : MonoBehaviour
     public TMP_Text scoreValueText;       // "Score Value" inside GameOver Panel
     public TMP_Text bestScoreValueText;   // "Best Score Value" inside GameOver Panel
 
-    [Header("Speed")]
-    public float startSpeed = 12f;
-    public float maxSpeed = 32f;
-    public float timeToMaxSpeed = 180f;   // seconds until max speed
-
     public GameState State { get; private set; } = GameState.Menu;
     public float Distance { get; private set; }
     public int BestScore { get; private set; }
@@ -41,7 +36,7 @@ public class GameManager : MonoBehaviour
         }
     }
 
-    float startZ, playTime;
+    float startZ;
 
     void Awake()
     {
@@ -63,8 +58,6 @@ public class GameManager : MonoBehaviour
     {
         if (State != GameState.Playing || player == null) return;
 
-        playTime += Time.deltaTime;   // stops while paused (timeScale 0)
-        player.playerSpeed = Mathf.Lerp(startSpeed, maxSpeed, Mathf.Clamp01(playTime / timeToMaxSpeed));
         Distance = Mathf.Max(Distance, player.transform.position.z - startZ);
     }
 

@@ -10,13 +10,37 @@ public class ObstacleSpawner : MonoBehaviour
     public float firstDistance = 40f;     // first obstacle appears this far ahead
     public float spawnAhead = 100f;       // build obstacles this far in front
     public float removeBehind = 20f;      // delete obstacles this far behind
-    public float minGap = 15f, maxGap = 30f;
+
+    [System.Serializable]
+    public class Level
+    {
+        public string name;
+        public float startTime;                       // seconds of running when this level begins
+        public float speed;                           // chicken speed
+        public float rowSeconds;                      // seconds between obstacle rows (bigger = easier)
+        [Range(0f, 1f)] public float twoChance;       // chance of 2 obstacles in one row
+    }
+
+    [Header("Difficulty (change these in the Inspector)")]
+    public Level[] levels =
+    {
+        new Level { name = "EASY",   startTime = 0f,   speed = 12f, rowSeconds = 2.8f, twoChance = 0f },
+        new Level { name = "NORMAL", startTime = 30f,  speed = 18f, rowSeconds = 2.0f, twoChance = 0.2f },
+        new Level { name = "HARD",   startTime = 75f,  speed = 25f, rowSeconds = 1.5f, twoChance = 0.4f },
+        new Level { name = "EXTREME",startTime = 130f, speed = 32f, rowSeconds = 1.2f, twoChance = 0.55f },
+    };
+    public float speedUpRate = 1.5f;      // how fast speed rises to the next level
 
     readonly List<GameObject> spawned = new List<GameObject>();
-    float nextZ, centerX, groundY;
+    float nextZ, centerX, groundY, runTime;
+    int level;
+    PlayerMovement movement;
 
     void Start()
     {
+        movement = player.GetComponent<PlayerMovement>();
+        movement.playerSpeed = levels[0].speed;
+
         centerX = player.position.x;
         groundY = player.position.y;
 
@@ -30,10 +54,17 @@ public class ObstacleSpawner : MonoBehaviour
 
     void Update()
     {
+        runTime += Time.deltaTime;        // stays still while paused or in the menu
+        while (level < levels.Length - 1 && runTime >= levels[level + 1].startTime) level++;
+        Level now = levels[level];
+
+        movement.playerSpeed = Mathf.MoveTowards(movement.playerSpeed, now.speed, speedUpRate * Time.deltaTime);
+
         while (nextZ < player.position.z + spawnAhead)
         {
             SpawnRow(nextZ);
-            nextZ += Random.Range(minGap, maxGap);
+            // gap follows speed, so the player always has time to react
+            nextZ += movement.playerSpeed * now.rowSeconds * Random.Range(0.9f, 1.2f);
         }
 
         for (int i = spawned.Count - 1; i >= 0; i--)
@@ -50,7 +81,7 @@ public class ObstacleSpawner : MonoBehaviour
     void SpawnRow(float z)
     {
         // 1 or 2 obstacles, never all 3 lanes
-        int count = Random.value < 0.35f ? 2 : 1;
+        int count = Random.value < levels[level].twoChance ? 2 : 1;
         List<int> lanes = new List<int> { 0, 1, 2 };
 
         for (int i = 0; i < count; i++)
@@ -69,5 +100,13 @@ public class ObstacleSpawner : MonoBehaviour
 
             spawned.Add(g);
         }
+    }
+
+    // shows the level name at the top right
+    void OnGUI()
+    {
+        GUIStyle s = new GUIStyle(GUI.skin.label) { fontSize = 28, fontStyle = FontStyle.Bold, alignment = TextAnchor.UpperRight };
+        s.normal.textColor = Color.white;
+        GUI.Label(new Rect(Screen.width - 320, 20, 300, 40), levels[level].name, s);
     }
 }
