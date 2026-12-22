@@ -2390,30 +2390,6 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 52efdb8788d29fd48a619c3bb875ef83, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::RewardManager
-  eggPrefab: {fileID: 9202747417561130745, guid: 809ee013c29a5504596d8afa39dde92a, type: 3}
-  goldEggPrefab: {fileID: 4071801502398794640, guid: 60c4467b263c38140b5840ff441b311f, type: 3}
-  mysteryBoxPrefab: {fileID: 7340447424221627563, guid: a1d6b8eee0f8c3c459a772aaccdaebe3, type: 3}
-  eggPoints: 1
-  goldPoints: 5
-  doubleTime: 10
-  gap: 30
-  spawnAhead: 120
-  eggsPerLine: 10
-  eggSpacing: 3
-  goldChance: 0.242
-  mysteryChance: 0.027
-  yOffset: 0
-  clearZ: 4
-  recheckDistance: 70
-  obstacleNames:
-  - straw
-  - wheelbarrow
-  - fence
-  - hay
-  - barrel
-  - crate
-  pickupRadius: 2
-  pickupHeight: 3
 --- !u!4 &723403337
 Transform:
   m_ObjectHideFlags: 0
@@ -2992,7 +2968,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!224 &951194020
 RectTransform:
   m_ObjectHideFlags: 0
