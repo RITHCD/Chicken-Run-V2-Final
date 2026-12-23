@@ -8,6 +8,7 @@ public class FoxChase : MonoBehaviour
     public GameObject fox;             // the fox object (starts hidden)
 
     public float distanceBehind = 4f;  // how close the fox runs behind the chicken
+    public float catchDistance = 1.2f; // how close the fox lunges to the chicken's spot when catching it
     public float startBehind = 25f;    // where the fox appears at the first hit
     public float closeInSpeed = 30f;   // how fast the fox catches up
     public float recoverTime = 10f;    // safe seconds before the fox leaves
@@ -25,10 +26,19 @@ public class FoxChase : MonoBehaviour
 
     float foxX, foxY, foxZ, velX;
     float timer, slowTimer, lastHit = -99f, restartTimer;
+    Animator foxAnimator;
+    GameObject chickenModel;
+    bool attackPlayed;
 
     void Start()
     {
         foxY = fox.transform.position.y;           // fox keeps the height you placed it at
+        foxAnimator = fox.GetComponentInChildren<Animator>(true);
+        if (player != null)
+        {
+            Transform model = player.Find("ChickenModel");
+            if (model != null) chickenModel = model.gameObject;
+        }
         fox.SetActive(false);
         if (startChasing) PlayerHit();
     }
@@ -47,6 +57,7 @@ public class FoxChase : MonoBehaviour
         {
             // second hit: the fox catches the chicken
             state = State.Caught;
+            attackPlayed = false;
             if (movement != null) movement.enabled = false;   // chicken stops
             restartTimer = catchDelay;
         }
@@ -54,10 +65,13 @@ public class FoxChase : MonoBehaviour
         {
             // first hit: trip and the fox appears
             state = State.Chasing;
+            attackPlayed = false;
             timer = recoverTime;
             foxX = player.position.x;
             foxZ = player.position.z - startBehind;
+            fox.transform.rotation = Quaternion.identity;
             fox.SetActive(true);
+            if (foxAnimator != null) foxAnimator.Play("Fox_Run_InPlace", 0, 0f);
             Place();
 
             if (movement != null)
@@ -102,7 +116,17 @@ public class FoxChase : MonoBehaviour
                 break;
 
             case State.Caught:
-                foxZ = Mathf.MoveTowards(foxZ, player.position.z, 40f * dt);
+                float catchZ = player.position.z - catchDistance;
+                foxZ = Mathf.MoveTowards(foxZ, catchZ, 30f * dt);
+
+                // Pounce/attack once the fox reaches the chicken and hide the chicken so meshes never overlap
+                if (!attackPlayed && Mathf.Abs(foxZ - catchZ) < 0.5f)
+                {
+                    attackPlayed = true;
+                    if (chickenModel != null) chickenModel.SetActive(false);
+                    if (foxAnimator != null) foxAnimator.CrossFade("Fox_Attack_Paws", 0.08f);
+                }
+
                 restartTimer -= dt;
                 if (restartTimer <= 0f)
                 {
@@ -117,8 +141,24 @@ public class FoxChase : MonoBehaviour
 
     void Place()
     {
-        foxX = Mathf.SmoothDamp(foxX, player.position.x, ref velX, 0.15f);   // fox follows the lane
+        float smoothTime = state == State.Caught ? 0.08f : 0.15f;
+        foxX = Mathf.SmoothDamp(foxX, player.position.x, ref velX, smoothTime);   // fox follows the lane
         fox.transform.position = new Vector3(foxX, foxY, foxZ);
+
+        // Aim the fox cleanly at the chicken when catching it
+        if (state == State.Caught)
+        {
+            Vector3 lookDir = new Vector3(player.position.x - foxX, 0f, player.position.z - foxZ);
+            if (lookDir.sqrMagnitude > 0.01f)
+            {
+                Quaternion targetRot = Quaternion.LookRotation(lookDir);
+                fox.transform.rotation = Quaternion.Slerp(fox.transform.rotation, targetRot, 12f * Time.deltaTime);
+            }
+        }
+        else
+        {
+            fox.transform.rotation = Quaternion.Slerp(fox.transform.rotation, Quaternion.identity, 10f * Time.deltaTime);
+        }
     }
 
     void OnGUI()
