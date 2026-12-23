@@ -506,7 +506,7 @@ MonoBehaviour:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 80723982}
-  m_Enabled: 1
+  m_Enabled: 0
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: ad311e4ef2e17864ea3ab6d924e1c797, type: 3}
   m_Name: 
@@ -1939,7 +1939,7 @@ Camera:
     height: 1
   near clip plane: 0.3
   far clip plane: 1000
-  field of view: 60
+  field of view: 95
   orthographic: 0
   orthographic size: 5
   m_Depth: -1
@@ -2479,30 +2479,6 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 52efdb8788d29fd48a619c3bb875ef83, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::RewardManager
-  eggPrefab: {fileID: 0}
-  goldEggPrefab: {fileID: 0}
-  mysteryBoxPrefab: {fileID: 0}
-  eggPoints: 10
-  goldPoints: 50
-  doubleTime: 10
-  gap: 30
-  spawnAhead: 100
-  eggsPerLine: 5
-  eggSpacing: 3
-  goldChance: 0.15
-  mysteryChance: 0.12
-  yOffset: 0
-  clearZ: 4
-  recheckDistance: 70
-  obstacleNames:
-  - straw
-  - wheelbarrow
-  - fence
-  - hay
-  - barrel
-  - crate
-  pickupRadius: 2
-  pickupHeight: 3
 --- !u!4 &723403337
 Transform:
   m_ObjectHideFlags: 0
@@ -4866,6 +4842,13 @@ MonoBehaviour:
     twoChance: 0.55
   speedUpRate: 1.5
   endlessSpeedUp: 0.2
+  speedMultiplier: 1.25
+  extraSpeedPerSecond: 0.2
+  speedCap: 120
+  rowSecondsMin: 1.1
+  rowShrinkPerSecond: 0.004
+  maxTwoChance: 0.85
+  twoChanceGrowPerSecond: 0.002
 --- !u!4 &1414933775
 Transform:
   m_ObjectHideFlags: 0
