@@ -48,6 +48,7 @@ public class ObstacleSpawner : MonoBehaviour
     int level;
     int safeLane = 1;                     // the lane that is always free in the last row
     PlayerMovement movement;
+    public int CurrentLevel { get { return level; } }   // 0 EASY, 1 NORMAL, 2 HARD, 3 EXTREME
 
     void Start()
     {

@@ -22,6 +22,8 @@ public class FoxChase : MonoBehaviour
 
     [Header("Game Settings")]
     public float catchDelay = 1.5f;
+    public int oneHitFromLevel = 99;  // 99 = never: always two hits
+    ObstacleSpawner spawner;
     public bool testKey = false;
     public bool startChasing = false;
 
@@ -45,10 +47,12 @@ public class FoxChase : MonoBehaviour
     Animator foxAnimator;
     GameObject chickenModel;
     bool attackPlayed;
+    bool startRun;                    // the chase at the start is not a hit
 
     void Start()
     {
         foxY = fox.transform.position.y;
+        spawner = FindFirstObjectByType<ObstacleSpawner>();
         foxAnimator = fox.GetComponentInChildren<Animator>(true);
 
         if (player != null)
@@ -69,6 +73,7 @@ public class FoxChase : MonoBehaviour
         if (state != State.Hidden)
             return;
 
+        startRun = true;
         state = State.Chasing;
         attackPlayed = false;
         timer = recoverTime;
@@ -93,12 +98,24 @@ public class FoxChase : MonoBehaviour
 
         lastHit = Time.time;
 
-        bool foxNear = state == State.Chasing ||
+        bool foxNear = !startRun && (state == State.Chasing ||
                        (state == State.Leaving &&
-                       player.position.z - foxZ < 15f);
+                       player.position.z - foxZ < 15f));
+        startRun = false;
 
-        if (foxNear)
+        bool oneHit = spawner != null && spawner.CurrentLevel >= oneHitFromLevel;
+
+        if (foxNear || oneHit)
         {
+            // bring the fox in if it was not already close
+            if (!foxNear)
+            {
+                foxX = player.position.x;
+                foxZ = player.position.z - 10f;
+                fox.SetActive(true);
+                Place();
+            }
+
             // Fox catches the chicken
             state = State.Caught;
             attackPlayed = false;

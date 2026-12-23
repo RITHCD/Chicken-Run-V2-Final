@@ -15,6 +15,7 @@ public class RewardManager : MonoBehaviour
     public int eggPoints = 10;
     public int goldPoints = 50;
     public float doubleTime = 10f;
+    public float shieldTime = 10f;       // shield disappears after this many seconds
 
     [Header("Spawning")]
     public float gap = 30f;
@@ -45,7 +46,8 @@ public class RewardManager : MonoBehaviour
     // Read these from UI scripts
     public int Eggs { get; private set; }
     public int Score { get; private set; }
-    public bool ShieldOn { get; private set; }
+    public float ShieldLeft { get; private set; }
+    public bool ShieldOn { get { return ShieldLeft > 0f; } }
     public float DoubleLeft { get; private set; }
 
     Transform player;
@@ -91,6 +93,9 @@ public class RewardManager : MonoBehaviour
         // Don't run reward gameplay before Play is clicked
         if (!gameStarted)
             return;
+
+        if (ShieldLeft > 0f)
+            ShieldLeft = Mathf.Max(0f, ShieldLeft - Time.deltaTime);
 
         if (DoubleLeft > 0f)
             DoubleLeft = Mathf.Max(0f, DoubleLeft - Time.deltaTime);
@@ -338,7 +343,7 @@ public class RewardManager : MonoBehaviour
             }
             else
             {
-                ShieldOn = true;
+                ShieldLeft = shieldTime;
 
                 Show(
                     "Mystery Box: Shield!"
@@ -365,7 +370,7 @@ public class RewardManager : MonoBehaviour
         if (!ShieldOn)
             return false;
 
-        ShieldOn = false;
+        ShieldLeft = 0f;
 
         Show("Shield blocked the hit!");
 
@@ -417,7 +422,7 @@ public class RewardManager : MonoBehaviour
         {
             GUI.Label(
                 new Rect(20, 60, 600, 40),
-                "Shield ON",
+                "Shield ON " + Mathf.CeilToInt(ShieldLeft) + "s",
                 s
             );
         }

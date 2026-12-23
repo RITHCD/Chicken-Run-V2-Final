@@ -24,6 +24,15 @@ public class PlayerPickup : MonoBehaviour
     // Other scripts (animation, audio) can subscribe to this
     public event Action<Obstacle> OnObstacleHit;
 
+    [Header("Fast speed hit check")]
+    public float sweepMinMove = 0.5f;   // only check when the chicken moved more than this in one frame
+    public float checkAhead = 60f;      // only check obstacles this close
+
+    Collider ownCollider;
+    Vector3 lastPos;
+    bool hasLastPos;
+    readonly List<Obstacle> sweepHits = new List<Obstacle>();
+
     float lastHitTime = -99f;
     float slowTimer;
     Coroutine blinkRoutine;
@@ -31,6 +40,7 @@ public class PlayerPickup : MonoBehaviour
 
     void Start()
     {
+        ownCollider = GetComponent<Collider>();
         if (movement == null) movement = GetComponent<PlayerMovement>();
         if (foxChase == null) foxChase = FindFirstObjectByType<FoxChase>();
     }
@@ -43,6 +53,50 @@ public class PlayerPickup : MonoBehaviour
             slowTimer -= Time.deltaTime;
             if (slowTimer <= 0f && movement != null) movement.speedMultiplier = 1f;
         }
+    }
+
+    // At high speed the chicken moves several units in one frame and the normal physics
+    // can skip thin obstacles (like the fence). This checks the whole path of the frame.
+    void LateUpdate()
+    {
+        if (ownCollider == null) return;
+        if (movement != null && !movement.enabled) { hasLastPos = false; return; }   // caught
+
+        Vector3 pos = transform.position;
+        if (!hasLastPos) { lastPos = pos; hasLastPos = true; return; }
+
+        Vector3 delta = pos - lastPos;
+        lastPos = pos;
+        if (delta.z < sweepMinMove) return;   // slow: normal physics is enough
+
+        // box that covers where the chicken was and where it is now
+        Bounds now = ownCollider.bounds;
+        Bounds sweep = now;
+        sweep.Encapsulate(new Bounds(now.center - delta, now.size));
+
+        sweepHits.Clear();
+        List<Obstacle> all = Obstacle.All;
+        for (int i = 0; i < all.Count; i++)
+        {
+            Obstacle o = all[i];
+            if (o == null || !o.gameObject.activeInHierarchy) continue;
+
+            float dz = o.transform.position.z - pos.z;
+            if (dz > checkAhead || dz < -checkAhead) continue;
+
+            if (sweep.Intersects(o.WorldBounds)) sweepHits.Add(o);
+        }
+
+        for (int i = 0; i < sweepHits.Count; i++)
+        {
+            Obstacle o = sweepHits[i];
+            if (o == null) continue;
+
+            Collider c = o.FirstCollider;
+            if (c != null) HandleHit(c);
+        }
+
+        lastPos = transform.position;   // the chicken may have been moved back by the hit
     }
 
     void OnTriggerEnter(Collider other) { HandleHit(other); }
