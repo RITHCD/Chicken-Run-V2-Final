@@ -1,8 +1,5 @@
 using System.Collections.Generic;
 using UnityEngine;
-
-// Builds obstacles ahead of the chicken AND controls the chicken's speed (levels).
-// The longer the player runs: faster speed, more obstacles, more double rows.
 public class ObstacleSpawner : MonoBehaviour
 {
     public Transform player;              // drag Player
@@ -17,9 +14,9 @@ public class ObstacleSpawner : MonoBehaviour
     public class Level
     {
         public string name;
-        public float startTime;                       // sec of running when this level begins
+        public float startTime;                       // seconds of running when this level begins
         public float speed;                           // chicken speed
-        public float rowSeconds;                      // sec between obstacle rows (bigger = easier)
+        public float rowSeconds;                      // seconds between obstacle rows (bigger = easier)
         [Range(0f, 1f)] public float twoChance;       // chance of 2 obstacles in one row
     }
 
@@ -31,14 +28,16 @@ public class ObstacleSpawner : MonoBehaviour
         new Level { name = "HARD",   startTime = 75f,  speed = 25f, rowSeconds = 1.5f, twoChance = 0.4f },
         new Level { name = "EXTREME",startTime = 130f, speed = 32f, rowSeconds = 1.2f, twoChance = 0.55f },
     };
-    public float speedUpRate = 1.5f;      //  speed rises to the target
-    public float endlessSpeedUp = 0.2f;   //  extra speed every second
+    public float speedUpRate = 1.5f;      // how fast speed rises to the target
+    public float endlessSpeedUp = 0.2f;   // after the last level, extra speed every second
 
     [Header("The longer you run, the harder it gets")]
     public float startSpeed = 35f;               // speed at the very start (try 30 to 40)
     public float speedMultiplier = 1.25f;        // makes the level jumps bigger (1 = same as before)
     public float extraSpeedPerSecond = 0.2f;     // extra speed added for every second of running
     public float speedCap = 120f;                // top speed. Set 0 for NO limit (not safe)
+    public float obstacleDensity = 1.25f;        // 1 = same as before, 1.25 = 25% more rows, 1.5 = 50% more
+    public float extraTwoChance = 0.1f;          // added to the chance of a double row
     public float rowSecondsMin = 1.1f;           // fastest obstacle rhythm (keep above 1 so the player can switch lane)
     public float rowShrinkPerSecond = 0.004f;    // rows come closer in time as you run longer
     public float maxTwoChance = 0.85f;           // most double rows allowed
@@ -80,8 +79,8 @@ public class ObstacleSpawner : MonoBehaviour
         movement.playerSpeed = Mathf.MoveTowards(movement.playerSpeed, target, speedUpRate * Time.deltaTime);
 
         // ----- obstacles: more rows and more double rows over time -----
-        float rowSeconds = Mathf.Max(rowSecondsMin, now.rowSeconds - runTime * rowShrinkPerSecond);
-        float twoChance = Mathf.Min(maxTwoChance, now.twoChance + runTime * twoChanceGrowPerSecond);
+        float rowSeconds = Mathf.Max(rowSecondsMin, (now.rowSeconds - runTime * rowShrinkPerSecond) / obstacleDensity);
+        float twoChance = Mathf.Min(maxTwoChance, now.twoChance + extraTwoChance + runTime * twoChanceGrowPerSecond);
 
         while (nextZ < player.position.z + Mathf.Max(spawnAhead, movement.playerSpeed * 4f))
         {
