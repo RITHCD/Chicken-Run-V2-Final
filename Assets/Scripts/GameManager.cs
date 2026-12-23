@@ -1,124 +1,341 @@
 using TMPro;
 using UnityEngine;
+using UnityEngine.InputSystem;
 using UnityEngine.SceneManagement;
 
-public enum GameState { Menu, Playing, GameOver }
+public enum GameState
+{
+    Menu,
+    Playing,
+    GameOver
+}
 
-// One GameManager in Main Scene. Controls: start, score, best score, game over.
 public class GameManager : MonoBehaviour
 {
     public static GameManager Instance { get; private set; }
 
-    // Restart = start running right away. Menu = show the Start Panel first.
     static bool skipMenu;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-    static void ResetStatics() { skipMenu = false; }
+    static void ResetStatics()
+    {
+        Instance = null;
+        skipMenu = false;
+    }
 
-    [Header("Drag from the Hierarchy")]
+    [Header("UI References")]
     public PlayerMovement player;
     public GameObject startPanel;
+    public GameObject pausePanel;
     public GameObject gameOverPanel;
-    public TMP_Text scoreValueText;       // "Score Value" inside GameOver Panel
-    public TMP_Text bestScoreValueText;   // "Best Score Value" inside GameOver Panel
+    public GameObject hud;   // parent of Eggs, Score and FOX texts
+
+    [Header("Score UI")]
+    public TMP_Text hudScoreText;
+    public TMP_Text scoreValueText;
+    public TMP_Text bestScoreValueText;
 
     public GameState State { get; private set; } = GameState.Menu;
+
     public float Distance { get; private set; }
     public int BestScore { get; private set; }
 
-    // Score = distance / 10 + eggs x 10 + bonus  (eggs and bonus are inside RewardManager.Score)
     public int TotalScore
     {
         get
         {
-            int rewards = RewardManager.Instance != null ? RewardManager.Instance.Score : 0;
+            int rewards = RewardManager.Instance != null
+                ? RewardManager.Instance.Score
+                : 0;
+
             return Mathf.FloorToInt(Distance / 10f) + rewards;
         }
     }
 
     float startZ;
 
+    // ------------------------------------------------
+    // AWAKE
+    // ------------------------------------------------
+
     void Awake()
     {
+        if (Instance != null && Instance != this)
+        {
+            Destroy(gameObject);
+            return;
+        }
+
         Instance = this;
+
         Time.timeScale = 1f;
+
         BestScore = PlayerPrefs.GetInt("BestScore", 0);
     }
 
+    // ------------------------------------------------
+    // START
+    // ------------------------------------------------
+
     void Start()
     {
-        if (player != null) startZ = player.transform.position.z;
+        if (player != null)
+            startZ = player.transform.position.z;
 
-        if (skipMenu) StartGame();
-        else ShowMenu();
+        if (skipMenu)
+            StartGame();
+        else
+            ShowMenu();
+
         skipMenu = false;
     }
 
+    // ------------------------------------------------
+    // UPDATE
+    // ------------------------------------------------
+
     void Update()
     {
-        if (State != GameState.Playing || player == null) return;
+        // TEST: shows in the Console that Esc or P reached this script
+        if (Keyboard.current != null &&
+            (Keyboard.current.escapeKey.wasPressedThisFrame ||
+             Keyboard.current.pKey.wasPressedThisFrame))
+        {
+            Debug.Log("KEY | state=" + State +
+                      " | startPanel=" + (startPanel != null && startPanel.activeInHierarchy) +
+                      " | pausePanel=" + (pausePanel != null && pausePanel.activeInHierarchy));
+        }
 
-        Distance = Mathf.Max(Distance, player.transform.position.z - startZ);
+        // ESC or P to pause and resume
+        if (Keyboard.current != null &&
+            (Keyboard.current.escapeKey.wasPressedThisFrame ||
+             Keyboard.current.pKey.wasPressedThisFrame))
+        {
+            if (pausePanel == null)
+                Debug.LogError("Pause Panel slot is empty on " + name);
+            else if (pausePanel.activeSelf)
+                ResumeGame();
+            else
+                PauseGame();
+        }
+
+        if (State != GameState.Playing || player == null)
+            return;
+
+        // Calculate distance
+        Distance = Mathf.Max(
+            Distance,
+            player.transform.position.z - startZ
+        );
+
+        // Update complete score
+        if (hudScoreText != null)
+            hudScoreText.text = TotalScore.ToString();
     }
 
-    // ---------------- states ----------------
+    // ------------------------------------------------
+    // HUD
+    // ------------------------------------------------
+
+    void SetHud(bool visible)
+    {
+        if (hud != null)
+            hud.SetActive(visible);
+    }
+
+    // ------------------------------------------------
+    // MENU
+    // ------------------------------------------------
+
     void ShowMenu()
     {
         State = GameState.Menu;
-        if (startPanel != null) startPanel.SetActive(true);
-        if (gameOverPanel != null) gameOverPanel.SetActive(false);
+
+        if (startPanel != null)
+            startPanel.SetActive(true);
+
+        if (pausePanel != null)
+            pausePanel.SetActive(false);
+
+        if (gameOverPanel != null)
+            gameOverPanel.SetActive(false);
+
+        SetHud(false);
+
         Time.timeScale = 0f;
     }
 
-    public void StartGame()   // Play button
+    // ------------------------------------------------
+    // START GAME
+    // ------------------------------------------------
+
+    public void StartGame()
     {
         State = GameState.Playing;
-        if (startPanel != null) startPanel.SetActive(false);
-        if (gameOverPanel != null) gameOverPanel.SetActive(false);
+
+        if (startPanel != null)
+            startPanel.SetActive(false);
+
+        if (pausePanel != null)
+            pausePanel.SetActive(false);
+
+        if (gameOverPanel != null)
+            gameOverPanel.SetActive(false);
+
+        SetHud(true);
+
         Time.timeScale = 1f;
+
+        // Start chicken clucking
+        if (AudioManager.Instance != null)
+        {
+            AudioManager.Instance.StartChickenCluck();
+        }
+
+        // Update score
+        if (hudScoreText != null)
+            hudScoreText.text = TotalScore.ToString();
     }
 
-    public void GameOver()    // called by FoxChase (and later: missed turn)
+    // ------------------------------------------------
+    // PAUSE GAME
+    // ------------------------------------------------
+
+    public void PauseGame()
     {
-        if (State == GameState.GameOver) return;
+        // Don't pause on the start menu or Game Over screen
+        if (startPanel != null && startPanel.activeSelf) return;
+        if (gameOverPanel != null && gameOverPanel.activeSelf) return;
+        if (pausePanel == null) return;
+
+        pausePanel.SetActive(true);
+        pausePanel.transform.SetAsLastSibling();   // draw on top
+
+        SetHud(false);
+
+        // Stop chicken clucking
+        if (AudioManager.Instance != null)
+            AudioManager.Instance.StopChickenCluck();
+
+        Time.timeScale = 0f;
+    }
+
+    // ------------------------------------------------
+    // RESUME GAME
+    // ------------------------------------------------
+
+    public void ResumeGame()
+    {
+        if (pausePanel == null || !pausePanel.activeSelf)
+            return;
+
+        pausePanel.SetActive(false);
+
+        SetHud(true);
+
+        Time.timeScale = 1f;
+
+        // Play chicken clucking again
+        if (AudioManager.Instance != null)
+            AudioManager.Instance.StartChickenCluck();
+    }
+
+    // ------------------------------------------------
+    // GAME OVER
+    // ------------------------------------------------
+
+    public void GameOver()
+    {
+        if (State == GameState.GameOver)
+            return;
+
         State = GameState.GameOver;
 
+        if (startPanel != null)
+            startPanel.SetActive(false);
+
+        if (pausePanel != null)
+            pausePanel.SetActive(false);
+
+        SetHud(false);
+
+        // Calculate final score
         int final = TotalScore;
+
+        // Save best score
         if (final > BestScore)
         {
             BestScore = final;
+
             PlayerPrefs.SetInt("BestScore", BestScore);
             PlayerPrefs.Save();
         }
 
-        if (scoreValueText != null) scoreValueText.text = final.ToString();
-        if (bestScoreValueText != null) bestScoreValueText.text = BestScore.ToString();
-        if (gameOverPanel != null) gameOverPanel.SetActive(true);
+        // Update HUD score
+        if (hudScoreText != null)
+            hudScoreText.text = final.ToString();
+
+        // Update Game Over score
+        if (scoreValueText != null)
+            scoreValueText.text = final.ToString();
+
+        // Update best score
+        if (bestScoreValueText != null)
+            bestScoreValueText.text = BestScore.ToString();
+
+        // Show Game Over Panel
+        if (gameOverPanel != null)
+            gameOverPanel.SetActive(true);
+
+        // Stop chicken clucking
+        if (AudioManager.Instance != null)
+        {
+            AudioManager.Instance.StopChickenCluck();
+        }
 
         Time.timeScale = 0f;
     }
 
-    // ---------------- buttons ----------------
-    public void Restart()     // Try again / Restart buttons
-    {
-        skipMenu = true;
-        Time.timeScale = 1f;
-        SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
-    }
+    // ------------------------------------------------
+    // RESTART - BACK TO START PANEL
+    // ------------------------------------------------
 
-    public void GoToMenu()    // for a Menu button later
+    public void Restart()
     {
         skipMenu = false;
+
         Time.timeScale = 1f;
-        SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
+
+        SceneManager.LoadScene(
+            SceneManager.GetActiveScene().buildIndex
+        );
     }
 
-    public void QuitGame()    // Exit button
+    // ------------------------------------------------
+    // MAIN MENU
+    // ------------------------------------------------
+
+    public void GoToMenu()
     {
-#if UNITY_EDITOR
+        skipMenu = false;
+
+        Time.timeScale = 1f;
+
+        SceneManager.LoadScene(
+            SceneManager.GetActiveScene().buildIndex
+        );
+    }
+
+    // ------------------------------------------------
+    // QUIT
+    // ------------------------------------------------
+
+    public void QuitGame()
+    {
+        #if UNITY_EDITOR
         UnityEditor.EditorApplication.isPlaying = false;
-#else
+        #else
         Application.Quit();
-#endif
+        #endif
     }
 }

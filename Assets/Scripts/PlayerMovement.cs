@@ -1,23 +1,36 @@
+
 using UnityEngine;
 
 public class PlayerMovement : MonoBehaviour
 {
-   
-    public float playerSpeed = 12f;                       // base speed (GameManager grows it 12 -> 32)
-    [HideInInspector] public float speedMultiplier = 1f;  // fox trip, mud, boost change this
-    public float horizontalSpeed = 10f; // switching lane
+    public float playerSpeed = 12;
+    [HideInInspector] public float speedMultiplier = 1f;
+
+    public float CurrentSpeed
+    {
+        get { return playerSpeed * speedMultiplier; }
+    }
+
+    public float horizontalSpeed = 10;
     public float jumpForce = 22f;
     public float gravity = 38f;
 
-    
-    public Renderer road;            // drag the road object here (optional)
-    public float roadWidth = 6f;     // used if no road is assigned
-    public float laneDistance;       // filled automatically
+    [Header("Sound Effects")]
+    public float movementSoundCooldown = 0.3f;
 
-    private int lane = 1;            // 0 = left, 1 = middle, 2 = right
-    private float centerX;
-    private float startY;
-    private float velocityY;
+    private float lastMovementSoundTime = -1f;
+    public AudioSource jumpAudioSource;
+    public AudioClip jumpSound;
+    public AudioClip moveLeftSound;
+    public AudioClip moveRightSound;
+
+    [Header("Lanes")]
+    public Renderer road;
+    public float roadWidth = 6f;
+    public float laneDistance;
+
+    int lane = 1;
+    float centerX, startY, velocityY;
 
     // Properties read by other scripts (CameraFollow, ChickenAnimator, RewardManager)
     public float CurrentSpeed { get { return playerSpeed * speedMultiplier; } }
@@ -27,7 +40,6 @@ public class PlayerMovement : MonoBehaviour
     public float VerticalVelocity { get { return velocityY; } }
     public float LateralVelocity { get; private set; }
 
-    // Notifies ChickenAnimator when the chicken switches lanes (-1 = left, +1 = right)
     public event System.Action<int> OnTurn;
 
     void Start()
@@ -46,121 +58,146 @@ public class PlayerMovement : MonoBehaviour
 
     void Update()
     {
-        MoveForward();
-        CheckLaneInput();
-        MoveToLane();
-        HandleJumpAndGravity();
-    }
+        // Forward movement
+        transform.Translate(
+            Vector3.forward * CurrentSpeed * Time.deltaTime,
+            Space.World
+        );
 
-    void MoveForward()
+        // Left and right movement
+        int previousLane = lane;
+
+        if (Input.GetKeyDown(KeyCode.A) ||
+            Input.GetKeyDown(KeyCode.LeftArrow))
+        {
+            lane = Mathf.Max(0, lane - 1);
+        }
+
+        if (Input.GetKeyDown(KeyCode.D) ||
+            Input.GetKeyDown(KeyCode.RightArrow))
+        {
+            lane = Mathf.Min(2, lane + 1);
+        }
+
+        if (lane != previousLane)
+        {
+            int direction = lane > previousLane ? 1 : -1;
+
+            OnTurn?.Invoke(direction);
+
+            // Play left or right sound
+            if (jumpAudioSource != null &&
+    Time.time - lastMovementSoundTime >= movementSoundCooldown)
+{
+    AudioClip movementSound =
+        direction < 0 ? moveLeftSound : moveRightSound;
+
+    if (movementSound != null)
     {
-        float moveZ = CurrentSpeed * Time.deltaTime;
-        transform.Translate(0f, 0f, moveZ, Space.World);
+        jumpAudioSource.PlayOneShot(movementSound);
+        lastMovementSoundTime = Time.time;
     }
-
-    void CheckLaneInput()
-    {
-        // Move left (A or Left Arrow)
-        if (Input.GetKeyDown(KeyCode.A) || Input.GetKeyDown(KeyCode.LeftArrow))
-        {
-            if (lane > 0)
-            {
-                lane = lane - 1;
-                NotifyTurn(-1);
-            }
+}
         }
-        // Move right (D or Right Arrow)
-        else if (Input.GetKeyDown(KeyCode.D) || Input.GetKeyDown(KeyCode.RightArrow))
-        {
-            if (lane < 2)
-            {
-                lane = lane + 1;
-                NotifyTurn(1);
-            }
-        }
-    }
-
-    void MoveToLane()
-    {
-        // Find the X position of the target lane
-        float targetX = centerX;
-        if (lane == 0)
-        {
-            targetX = centerX - laneDistance; // left lane
-        }
-        else if (lane == 2)
-        {
-            targetX = centerX + laneDistance; // right lane
-        }
-
-        Vector3 pos = transform.position;
-        float oldX = pos.x;
-
-        pos.x = Mathf.MoveTowards(pos.x, targetX, horizontalSpeed * Time.deltaTime);
-        transform.position = pos;
-
-        if (Time.deltaTime > 0f)
-        {
-            LateralVelocity = (pos.x - oldX) / Time.deltaTime;
-        }
-        else
-        {
-            LateralVelocity = 0f;
-        }
-    }
 
     void HandleJumpAndGravity()
     {
         Vector3 pos = transform.position;
+        float prevX = pos.x;
 
-        // Jump when Space, W, or Up Arrow is pressed on the ground
-        bool jumpPressed = Input.GetKeyDown(KeyCode.Space)
-                        || Input.GetKeyDown(KeyCode.W)
-                        || Input.GetKeyDown(KeyCode.UpArrow);
+        pos.x = Mathf.MoveTowards(
+            pos.x,
+            centerX + (lane - 1) * laneDistance,
+            horizontalSpeed * Time.deltaTime
+        );
 
-        if (IsGrounded && jumpPressed)
+        // Jump
+        bool onGround = pos.y <= startY + 0.01f;
+
+        if (onGround &&
+            (Input.GetKeyDown(KeyCode.Space) ||
+             Input.GetKeyDown(KeyCode.W) ||
+             Input.GetKeyDown(KeyCode.UpArrow)))
         {
+            Debug.Log("JUMP KEY PRESSED!");
+
             velocityY = jumpForce;
             IsGrounded = false;
         }
 
-        // Apply gravity to pull the chicken down
-        velocityY = velocityY - gravity * Time.deltaTime;
-        pos.y = pos.y + velocityY * Time.deltaTime;
+            if (jumpAudioSource != null && jumpSound != null)
+            {
+                jumpAudioSource.PlayOneShot(jumpSound);
+                Debug.Log("JUMP SOUND PLAYING!");
+            }
+            else
+            {
+                Debug.LogWarning("Jump Audio Source or Jump Sound is missing!");
+            }
+        }
 
-        // Land back on the ground
+        // Gravity
+        velocityY -= gravity * Time.deltaTime;
+        pos.y += velocityY * Time.deltaTime;
+
         if (pos.y <= startY)
         {
             pos.y = startY;
             velocityY = 0f;
-            IsGrounded = true;
         }
-        else
-        {
-            IsGrounded = false;
-        }
+
+        LateralVelocity = Time.deltaTime > 0f
+            ? (pos.x - prevX) / Time.deltaTime
+            : 0f;
+
+        IsGrounded = pos.y <= startY + 0.01f;
 
         transform.position = pos;
     }
 
-    void NotifyTurn(int direction)
-    {
-        if (OnTurn != null)
-        {
-            OnTurn(direction);
-        }
-    }
-
-    // Draws the 3 lanes in the Scene view when Player is selected
     void OnDrawGizmosSelected()
     {
-        float width = roadWidth;
+        float w = roadWidth;
         float cx = transform.position.x;
 
         if (road != null)
         {
-            width = road.bounds.size.x;
+            w = road.bounds.size.x;
             cx = road.bounds.center.x;
+        }
+
+        float d = w / 3f;
+
+        Gizmos.color = Color.yellow;
+
+        for (int i = -1; i <= 1; i++)
+        {
+            Vector3 p = new Vector3(
+                cx + i * d,
+                transform.position.y,
+                transform.position.z
+            );
+
+            Gizmos.DrawLine(
+                p,
+                p + Vector3.forward * 60f
+            );
+        }
+
+        Gizmos.color = Color.red;
+
+        for (int s = -1; s <= 1; s += 2)
+        {
+            Vector3 p = new Vector3(
+                cx + s * w / 2f,
+                transform.position.y,
+                transform.position.z
+            );
+
+            Gizmos.DrawLine(
+                p,
+                p + Vector3.forward * 60f
+            );
         }
 
         float dist = width / 3f;

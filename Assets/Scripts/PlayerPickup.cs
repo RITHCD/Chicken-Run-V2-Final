@@ -53,6 +53,11 @@ public class PlayerPickup : MonoBehaviour
         if (RewardManager.Instance != null && RewardManager.Instance.TryBlockHit()) return;
 
         Debug.Log("[PlayerPickup] Hit obstacle: " + obstacle.name);
+
+        // Obstacle hit sound
+        if (AudioManager.Instance != null)
+            AudioManager.Instance.PlayObstacleSound();
+
         OnObstacleHit?.Invoke(obstacle);
 
         if (foxChase != null)
