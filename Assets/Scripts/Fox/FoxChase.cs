@@ -1,68 +1,120 @@
 using UnityEngine;
-using UnityEngine.SceneManagement;
 
 public class FoxChase : MonoBehaviour
 {
-    public Transform player;           // drag Player
-    public PlayerMovement movement;    // drag Player again
-    public GameObject fox;             // the fox object (starts hidden)
+    public Transform player;
+    public PlayerMovement movement;
+    public GameObject fox;
 
-    public float distanceBehind = 4f;  // how close the fox runs behind the chicken
-    public float startBehind = 25f;    // where the fox appears at the first hit
-    public float closeInSpeed = 30f;   // how fast the fox catches up
-    public float recoverTime = 10f;    // safe seconds before the fox leaves
-    public float leaveDistance = 35f;  // fox disappears when this far behind
-    public float leaveSpeed = 12f;     // how slow the fox runs while leaving
-    public float slowFactor = 0.5f;    // chicken speed after a trip
+    [Header("Fox Settings")]
+    public float distanceBehind = 4f;
+    public float startBehind = 25f;
+    public float closeInSpeed = 30f;
+    public float recoverTime = 10f;
+    public float leaveDistance = 35f;
+    public float leaveSpeed = 12f;
+
+    [Header("Player Settings")]
+    public float slowFactor = 0.5f;
     public float slowDuration = 1f;
-    public float hitCooldown = 1f;     // ignore extra hits right after one
-    public float catchDelay = 1.5f;    // time before Game Over after the catch
-    public bool testKey = false;       // press F to simulate an obstacle hit (testing only)
-    public bool startChasing = false;  // testing only: fox chases from the start
+    public float hitCooldown = 1f;
 
-    enum State { Hidden, Chasing, Leaving, Caught }
+    [Header("Game Settings")]
+    public float catchDelay = 1.5f;
+    public bool testKey = true;
+    public bool startChasing = false;
+
+    [Header("Sound")]
+    public float barkInterval = 2.5f;   // seconds between barks while chasing
+    float barkTimer;
+
+    enum State
+    {
+        Hidden,
+        Chasing,
+        Leaving,
+        Caught,
+        Finished
+    }
+
     State state = State.Hidden;
 
     float foxX, foxY, foxZ, velX;
     float timer, slowTimer, lastHit = -99f, restartTimer;
+    float originalSpeed;
 
     void Start()
     {
-        foxY = fox.transform.position.y;           // fox keeps the height you placed it at
+        foxY = fox.transform.position.y;
+
+        if (movement != null)
+            originalSpeed = movement.playerSpeed;
+
         fox.SetActive(false);
-        if (startChasing) PlayerHit();
+
+        if (startChasing)
+            BeginChase();
     }
 
-    // Called by PlayerPickup when the chicken hits an obstacle
+    // Called when the player clicks Play
+    public void BeginChase()
+    {
+        if (state != State.Hidden)
+            return;
+
+        state = State.Chasing;
+        timer = recoverTime;
+
+        foxX = player.position.x;
+        foxZ = player.position.z - startBehind;
+
+        fox.SetActive(true);
+        Place();
+        Bark();
+    }
+
+    // Called when the chicken hits an obstacle
     public void PlayerHit()
     {
-        if (state == State.Caught) return;
-        if (Time.time < lastHit + hitCooldown) return;
+        if (state == State.Caught || state == State.Finished)
+            return;
+
+        if (Time.time < lastHit + hitCooldown)
+            return;
+
         lastHit = Time.time;
 
         bool foxNear = state == State.Chasing ||
-                       (state == State.Leaving && player.position.z - foxZ < 15f);
+                       (state == State.Leaving &&
+                       player.position.z - foxZ < 15f);
 
         if (foxNear)
         {
-            // second hit: the fox catches the chicken
+            // Fox catches the chicken
             state = State.Caught;
-            if (movement != null) movement.enabled = false;   // chicken stops
+            Bark();
+
+            if (movement != null)
+                movement.enabled = false;
+
             restartTimer = catchDelay;
         }
         else
         {
-            // first hit: trip and the fox appears
+            // First obstacle hit: fox appears and chases
             state = State.Chasing;
             timer = recoverTime;
+
             foxX = player.position.x;
             foxZ = player.position.z - startBehind;
+
             fox.SetActive(true);
             Place();
+            Bark();
 
             if (movement != null)
             {
-                movement.speedMultiplier = slowFactor;
+                movement.playerSpeed = originalSpeed * slowFactor;
                 slowTimer = slowDuration;
             }
         }
@@ -72,62 +124,144 @@ public class FoxChase : MonoBehaviour
     {
         float dt = Time.deltaTime;
 
-        if (testKey && Input.GetKeyDown(KeyCode.F)) PlayerHit();
+        // Press F to test obstacle hit
+        if (testKey && Input.GetKeyDown(KeyCode.F))
+            PlayerHit();
 
-        // chicken gets its speed back after the trip
+        // Restore chicken speed after slowing down
         if (slowTimer > 0f)
         {
             slowTimer -= dt;
-            if (slowTimer <= 0f && movement != null && state != State.Caught)
-                movement.speedMultiplier = 1f;
+
+            if (slowTimer <= 0f &&
+                movement != null &&
+                state != State.Caught)
+            {
+                movement.playerSpeed = originalSpeed;
+            }
         }
 
         switch (state)
         {
             case State.Chasing:
+
                 timer -= dt;
-                foxZ = Mathf.MoveTowards(foxZ, player.position.z - distanceBehind, closeInSpeed * dt);
-                if (timer <= 0f) state = State.Leaving;
+
+                barkTimer -= dt;
+                if (barkTimer <= 0f)
+                    Bark();
+
+                foxZ = Mathf.MoveTowards(
+                    foxZ,
+                    player.position.z - distanceBehind,
+                    closeInSpeed * dt
+                );
+
+                if (timer <= 0f)
+                    state = State.Leaving;
+
                 break;
 
             case State.Leaving:
-                // fox runs slower than the chicken, so it drops behind
-                float chickenSpeed = movement != null ? movement.playerSpeed : 12f;
-                foxZ += (chickenSpeed - leaveSpeed) * dt;
+
+                foxZ += (originalSpeed - leaveSpeed) * dt;
+
                 if (player.position.z - foxZ > leaveDistance)
                 {
                     state = State.Hidden;
                     fox.SetActive(false);
                 }
+
                 break;
 
             case State.Caught:
-                foxZ = Mathf.MoveTowards(foxZ, player.position.z, 40f * dt);
+
+                // Fox approaches the chicken
+                foxZ = Mathf.MoveTowards(
+                    foxZ,
+                    player.position.z,
+                    40f * dt
+                );
+
                 restartTimer -= dt;
+
+                // Show Game Over instead of reloading scene
                 if (restartTimer <= 0f)
                 {
-                    if (GameManager.Instance != null) GameManager.Instance.GameOver();
-                    else SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
+                    state = State.Finished;
+
+                    if (GameManager.Instance != null)
+                    {
+                        GameManager.Instance.GameOver();
+                    }
+                    else
+                    {
+                        Debug.LogError(
+                            "GameManager.Instance is missing!"
+                        );
+                    }
                 }
+
                 break;
         }
 
-        if (state != State.Hidden) Place();
+        if (state != State.Hidden)
+            Place();
+    }
+
+    void Bark()
+    {
+        barkTimer = barkInterval;
+
+        if (AudioManager.Instance != null)
+            AudioManager.Instance.PlayFoxBark();
     }
 
     void Place()
     {
-        foxX = Mathf.SmoothDamp(foxX, player.position.x, ref velX, 0.15f);   // fox follows the lane
-        fox.transform.position = new Vector3(foxX, foxY, foxZ);
+        foxX = Mathf.SmoothDamp(
+            foxX,
+            player.position.x,
+            ref velX,
+            0.15f
+        );
+
+        fox.transform.position = new Vector3(
+            foxX,
+            foxY,
+            foxZ
+        );
     }
 
     void OnGUI()
     {
-        GUIStyle s = new GUIStyle(GUI.skin.label) { fontSize = 32, fontStyle = FontStyle.Bold, alignment = TextAnchor.UpperCenter };
+        // Hide fox text while paused
+        if (Time.timeScale == 0f)
+            return;
+
+        GUIStyle s = new GUIStyle(GUI.skin.label)
+        {
+            fontSize = 32,
+            fontStyle = FontStyle.Bold,
+            alignment = TextAnchor.UpperCenter
+        };
+
         s.normal.textColor = Color.red;
+
         Rect r = new Rect(0, 20, Screen.width, 50);
 
-        if (state == State.Chasing) GUI.Label(r, "FOX! Stay safe for " + Mathf.CeilToInt(timer) + "s", s);
-        else if (state == State.Caught) GUI.Label(r, "The fox caught you!", s);
+        if (state == State.Chasing)
+        {
+            GUI.Label(
+                r,
+                "FOX! Stay safe for " +
+                Mathf.CeilToInt(timer) + "s",
+                s
+            );
+        }
+        else if (state == State.Caught)
+        {
+            GUI.Label(r, "The fox caught you!", s);
+        }
     }
 }
