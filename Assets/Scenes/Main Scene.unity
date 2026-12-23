@@ -341,9 +341,10 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::PlayerMovement
   playerSpeed: 20
+  speedMultiplier: 1
   horizontalSpeed: 40
-  jumpForce: 7
-  gravity: 9.81
+  jumpForce: 22
+  gravity: 38
   road: {fileID: 1556411877}
   roadWidth: 6
   laneDistance: 2
@@ -2408,6 +2409,30 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 52efdb8788d29fd48a619c3bb875ef83, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::RewardManager
+  eggPrefab: {fileID: 0}
+  goldEggPrefab: {fileID: 0}
+  mysteryBoxPrefab: {fileID: 0}
+  eggPoints: 10
+  goldPoints: 50
+  doubleTime: 10
+  gap: 30
+  spawnAhead: 100
+  eggsPerLine: 5
+  eggSpacing: 3
+  goldChance: 0.15
+  mysteryChance: 0.12
+  yOffset: 0
+  clearZ: 4
+  recheckDistance: 70
+  obstacleNames:
+  - straw
+  - wheelbarrow
+  - fence
+  - hay
+  - barrel
+  - crate
+  pickupRadius: 2
+  pickupHeight: 3
 --- !u!4 &723403337
 Transform:
   m_ObjectHideFlags: 0
@@ -3913,8 +3938,28 @@ MonoBehaviour:
   firstDistance: 100
   spawnAhead: 100
   removeBehind: 20
-  minGap: 10
-  maxGap: 20
+  levels:
+  - name: EASY
+    startTime: 0
+    speed: 12
+    rowSeconds: 2.8
+    twoChance: 0
+  - name: NORMAL
+    startTime: 30
+    speed: 18
+    rowSeconds: 2
+    twoChance: 0.2
+  - name: HARD
+    startTime: 75
+    speed: 25
+    rowSeconds: 1.5
+    twoChance: 0.4
+  - name: EXTREME
+    startTime: 130
+    speed: 32
+    rowSeconds: 1.2
+    twoChance: 0.55
+  speedUpRate: 1.5
 --- !u!4 &1414933775
 Transform:
   m_ObjectHideFlags: 0

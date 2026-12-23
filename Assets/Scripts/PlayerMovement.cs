@@ -7,8 +7,8 @@ public class PlayerMovement : MonoBehaviour
     public float CurrentSpeed { get { return playerSpeed * speedMultiplier; } }
 
     public float horizontalSpeed = 10;
-    public float jumpForce = 22f;
-    public float gravity = 38f;
+    public float jumpForce = 28f;
+    public float gravity = 30f;
 
     [Header("Lanes")]
     public Renderer road;            // drag the road object here (optional)
