@@ -8,6 +8,7 @@ public class FoxChase : MonoBehaviour
 
     [Header("Fox Settings")]
     public float distanceBehind = 4f;
+    public float catchDistance = 1.2f;
     public float startBehind = 25f;
     public float closeInSpeed = 30f;
     public float recoverTime = 10f;
@@ -42,10 +43,20 @@ public class FoxChase : MonoBehaviour
     float foxX, foxY, foxZ, velX;
     float timer, slowTimer, lastHit = -99f, restartTimer;
     float originalSpeed;
+    Animator foxAnimator;
+    GameObject chickenModel;
+    bool attackPlayed;
 
     void Start()
     {
         foxY = fox.transform.position.y;
+        foxAnimator = fox.GetComponentInChildren<Animator>(true);
+
+        if (player != null)
+        {
+            Transform model = player.Find("ChickenModel");
+            if (model != null) chickenModel = model.gameObject;
+        }
 
         if (movement != null)
             originalSpeed = movement.playerSpeed;
@@ -63,12 +74,14 @@ public class FoxChase : MonoBehaviour
             return;
 
         state = State.Chasing;
+        attackPlayed = false;
         timer = recoverTime;
 
         foxX = player.position.x;
         foxZ = player.position.z - startBehind;
 
         fox.SetActive(true);
+        if (foxAnimator != null) foxAnimator.Play("Fox_Run_InPlace", 0, 0f);
         Place();
         Bark();
     }
@@ -92,6 +105,7 @@ public class FoxChase : MonoBehaviour
         {
             // Fox catches the chicken
             state = State.Caught;
+            attackPlayed = false;
             Bark();
 
             if (movement != null)
@@ -179,11 +193,20 @@ public class FoxChase : MonoBehaviour
             case State.Caught:
 
                 // Fox approaches the chicken
+                float catchZ = player.position.z - catchDistance;
                 foxZ = Mathf.MoveTowards(
                     foxZ,
-                    player.position.z,
+                    catchZ,
                     40f * dt
                 );
+
+                // Pounce/attack once the fox reaches the chicken
+                if (!attackPlayed && Mathf.Abs(foxZ - catchZ) < 0.5f)
+                {
+                    attackPlayed = true;
+                    if (chickenModel != null) chickenModel.SetActive(false);
+                    if (foxAnimator != null) foxAnimator.CrossFade("Fox_Attack_Paws", 0.08f);
+                }
 
                 restartTimer -= dt;
 

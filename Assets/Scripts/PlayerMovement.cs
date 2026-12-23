@@ -6,11 +6,6 @@ public class PlayerMovement : MonoBehaviour
     public float playerSpeed = 12;
     [HideInInspector] public float speedMultiplier = 1f;
 
-    public float CurrentSpeed
-    {
-        get { return playerSpeed * speedMultiplier; }
-    }
-
     public float horizontalSpeed = 10;
     public float jumpForce = 22f;
     public float gravity = 38f;
@@ -30,6 +25,7 @@ public class PlayerMovement : MonoBehaviour
     public float laneDistance;
 
     int lane = 1;
+    int lastLane = 1;
     float centerX, startY, velocityY;
 
     // Properties read by other scripts (CameraFollow, ChickenAnimator, RewardManager)
@@ -39,6 +35,14 @@ public class PlayerMovement : MonoBehaviour
     public bool IsGrounded { get; private set; } = true;
     public float VerticalVelocity { get { return velocityY; } }
     public float LateralVelocity { get; private set; }
+    public bool IsMovingBetweenLanes
+    {
+        get
+        {
+            float targetX = centerX + (lane - 1) * laneDistance;
+            return Mathf.Abs(transform.position.x - targetX) > 0.15f;
+        }
+    }
 
     public event System.Action<int> OnTurn;
 
@@ -81,24 +85,46 @@ public class PlayerMovement : MonoBehaviour
 
         if (lane != previousLane)
         {
+            lastLane = previousLane;
             int direction = lane > previousLane ? 1 : -1;
 
             OnTurn?.Invoke(direction);
 
             // Play left or right sound
             if (jumpAudioSource != null &&
-    Time.time - lastMovementSoundTime >= movementSoundCooldown)
-{
-    AudioClip movementSound =
-        direction < 0 ? moveLeftSound : moveRightSound;
+                Time.time - lastMovementSoundTime >= movementSoundCooldown)
+            {
+                AudioClip movementSound =
+                    direction < 0 ? moveLeftSound : moveRightSound;
 
-    if (movementSound != null)
-    {
-        jumpAudioSource.PlayOneShot(movementSound);
-        lastMovementSoundTime = Time.time;
-    }
-}
+                if (movementSound != null)
+                {
+                    jumpAudioSource.PlayOneShot(movementSound);
+                    lastMovementSoundTime = Time.time;
+                }
+            }
         }
+
+        HandleJumpAndGravity();
+    }
+
+    public bool TryBounceBackFromSideHit(float obstacleCenterX)
+    {
+        float currentLaneX = centerX + (lane - 1) * laneDistance;
+        float prevLaneX = centerX + (lastLane - 1) * laneDistance;
+
+        if (IsMovingBetweenLanes &&
+            lastLane != lane &&
+            Mathf.Abs(obstacleCenterX - currentLaneX) < Mathf.Abs(obstacleCenterX - prevLaneX))
+        {
+            int direction = lastLane > lane ? 1 : -1;
+            lane = lastLane;
+            OnTurn?.Invoke(direction);
+            return true;
+        }
+
+        return false;
+    }
 
     void HandleJumpAndGravity()
     {
@@ -123,7 +149,6 @@ public class PlayerMovement : MonoBehaviour
 
             velocityY = jumpForce;
             IsGrounded = false;
-        }
 
             if (jumpAudioSource != null && jumpSound != null)
             {
@@ -199,27 +224,5 @@ public class PlayerMovement : MonoBehaviour
                 p + Vector3.forward * 60f
             );
         }
-
-        float dist = width / 3f;
-        float y = transform.position.y;
-        float z = transform.position.z;
-
-        // Draw the 3 lane lines in yellow
-        Gizmos.color = Color.yellow;
-        DrawForwardLine(cx - dist, y, z); // left lane
-        DrawForwardLine(cx, y, z);        // middle lane
-        DrawForwardLine(cx + dist, y, z); // right lane
-
-        // Draw the 2 road edges in red
-        Gizmos.color = Color.red;
-        DrawForwardLine(cx - width / 2f, y, z); // left edge
-        DrawForwardLine(cx + width / 2f, y, z); // right edge
-    }
-
-    void DrawForwardLine(float x, float y, float z)
-    {
-        Vector3 start = new Vector3(x, y, z);
-        Vector3 end = start + Vector3.forward * 60f;
-        Gizmos.DrawLine(start, end);
     }
 }

@@ -343,11 +343,11 @@ MonoBehaviour:
   playerSpeed: 20
   speedMultiplier: 1
   horizontalSpeed: 40
-  jumpForce: 7
-  gravity: 9.81
+  jumpForce: 22
+  gravity: 38
   movementSoundCooldown: 0.3
-  jumpAudioSource: {fileID: 760596769}
-  jumpSound: {fileID: 8300000, guid: 1820a9eaf60169f40bfd1e62419d3d95, type: 3}
+  jumpAudioSource: {fileID: 0}
+  jumpSound: {fileID: 0}
   moveLeftSound: {fileID: 0}
   moveRightSound: {fileID: 0}
   road: {fileID: 1556411877}
@@ -516,6 +516,9 @@ MonoBehaviour:
   hitCooldown: 1
   fallbackSlowFactor: 0.5
   fallbackSlowDuration: 0.6
+  stopPadding: 0.5
+  blinkDuration: 1.2
+  blinkInterval: 0.1
 --- !u!1 &99228677
 GameObject:
   m_ObjectHideFlags: 0
@@ -4705,7 +4708,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::GameManager
   player: {fileID: 80723983}
   startPanel: {fileID: 1165166734}
-  pausePanel: {fileID: 1943271488}
+  pausePanel: {fileID: 0}
   gameOverPanel: {fileID: 951194019}
   hud: {fileID: 0}
   hudScoreText: {fileID: 0}
@@ -4862,6 +4865,7 @@ MonoBehaviour:
     rowSeconds: 1.2
     twoChance: 0.55
   speedUpRate: 1.5
+  endlessSpeedUp: 0.2
 --- !u!4 &1414933775
 Transform:
   m_ObjectHideFlags: 0
@@ -5616,7 +5620,10 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::GameManager
   player: {fileID: 80723983}
   startPanel: {fileID: 1165166734}
+  pausePanel: {fileID: 0}
   gameOverPanel: {fileID: 951194019}
+  hud: {fileID: 0}
+  hudScoreText: {fileID: 0}
   scoreValueText: {fileID: 1049468690}
   bestScoreValueText: {fileID: 123776816}
 --- !u!4 &1713595132
@@ -6143,3 +6150,4 @@ SceneRoots:
   - {fileID: 1902028046}
   - {fileID: 1341942025}
   - {fileID: 760596768}
+  - {fileID: 1713595132}

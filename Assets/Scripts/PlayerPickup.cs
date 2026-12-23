@@ -1,4 +1,6 @@
 using System;
+using System.Collections;
+using System.Collections.Generic;
 using UnityEngine;
 
 // Put this on the Player. Player needs a Collider and a Rigidbody (Is Kinematic ON, Use Gravity OFF).
@@ -10,15 +12,22 @@ public class PlayerPickup : MonoBehaviour
     public PlayerMovement movement;
 
     [Header("Hit Settings")]
-    public float hitCooldown = 1f;
+    public float hitCooldown = 1.2f;
     public float fallbackSlowFactor = 0.5f;
     public float fallbackSlowDuration = 0.6f;
+    public float stopPadding = 0.5f;
+
+    [Header("Hit Blink (Subway Surfers Style)")]
+    public float blinkDuration = 1.2f;
+    public float blinkInterval = 0.1f;
 
     // Other scripts (animation, audio) can subscribe to this
     public event Action<Obstacle> OnObstacleHit;
 
     float lastHitTime = -99f;
     float slowTimer;
+    Coroutine blinkRoutine;
+    readonly List<Renderer> activeRenderers = new List<Renderer>();
 
     void Start()
     {
@@ -46,11 +55,24 @@ public class PlayerPickup : MonoBehaviour
         Obstacle obstacle = other.GetComponentInParent<Obstacle>();
         if (obstacle == null) return;
 
-        if (Time.time < lastHitTime + hitCooldown) return;
+        Bounds obstacleBounds = GetObstacleBounds(obstacle, other);
+
+        // During blink invincibility, still prevent clipping through obstacles without taking another hit
+        if (Time.time < lastHitTime + hitCooldown)
+        {
+            PreventPassThrough(obstacle, obstacleBounds, removeIfHeadOn: true);
+            return;
+        }
+
         lastHitTime = Time.time;
 
         // Shield (from Mystery Box) blocks this hit
-        if (RewardManager.Instance != null && RewardManager.Instance.TryBlockHit()) return;
+        if (RewardManager.Instance != null && RewardManager.Instance.TryBlockHit())
+        {
+            PreventPassThrough(obstacle, obstacleBounds, removeIfHeadOn: true);
+            StartBlink();
+            return;
+        }
 
         Debug.Log("[PlayerPickup] Hit obstacle: " + obstacle.name);
 
@@ -69,5 +91,120 @@ public class PlayerPickup : MonoBehaviour
             movement.speedMultiplier = fallbackSlowFactor;
             slowTimer = fallbackSlowDuration;
         }
+
+        bool caught = movement != null && !movement.enabled;
+        if (caught)
+        {
+            StopBlink();
+            SnapBehindObstacle(obstacleBounds);
+        }
+        else
+        {
+            PreventPassThrough(obstacle, obstacleBounds, removeIfHeadOn: true);
+            StartBlink();
+        }
+    }
+
+    Bounds GetObstacleBounds(Obstacle obstacle, Collider hitCollider)
+    {
+        Collider[] cols = obstacle.GetComponentsInChildren<Collider>();
+        if (cols.Length == 0)
+            return hitCollider.bounds;
+
+        Bounds b = cols[0].bounds;
+        for (int i = 1; i < cols.Length; i++)
+            b.Encapsulate(cols[i].bounds);
+        return b;
+    }
+
+    void PreventPassThrough(Obstacle obstacle, Bounds obstacleBounds, bool removeIfHeadOn)
+    {
+        // Side hit while switching lanes: bounce back to the previous lane like Subway Surfers
+        if (movement != null && movement.TryBounceBackFromSideHit(obstacleBounds.center.x))
+            return;
+
+        // Head-on hit: keep player from clipping through the obstacle and clear it
+        SnapBehindObstacle(obstacleBounds);
+
+        if (removeIfHeadOn && obstacle != null)
+        {
+            obstacle.gameObject.SetActive(false);
+            Destroy(obstacle.gameObject);
+        }
+    }
+
+    void SnapBehindObstacle(Bounds obstacleBounds)
+    {
+        Vector3 pos = transform.position;
+        float frontZ = obstacleBounds.min.z - stopPadding;
+        if (pos.z > frontZ)
+        {
+            pos.z = frontZ;
+            transform.position = pos;
+        }
+    }
+
+    void StartBlink()
+    {
+        StopBlink();
+        blinkRoutine = StartCoroutine(BlinkRoutine());
+    }
+
+    void StopBlink()
+    {
+        if (blinkRoutine != null)
+        {
+            StopCoroutine(blinkRoutine);
+            blinkRoutine = null;
+        }
+
+        SetRenderersVisible(true);
+        activeRenderers.Clear();
+    }
+
+    IEnumerator BlinkRoutine()
+    {
+        activeRenderers.Clear();
+        foreach (Renderer r in GetComponentsInChildren<Renderer>(false))
+        {
+            if (r.enabled)
+                activeRenderers.Add(r);
+        }
+
+        if (activeRenderers.Count == 0)
+        {
+            blinkRoutine = null;
+            yield break;
+        }
+
+        float elapsed = 0f;
+        bool visible = true;
+        float step = Mathf.Max(0.03f, blinkInterval);
+
+        while (elapsed < blinkDuration)
+        {
+            visible = !visible;
+            SetRenderersVisible(visible);
+            yield return new WaitForSeconds(step);
+            elapsed += step;
+        }
+
+        SetRenderersVisible(true);
+        activeRenderers.Clear();
+        blinkRoutine = null;
+    }
+
+    void SetRenderersVisible(bool visible)
+    {
+        for (int i = 0; i < activeRenderers.Count; i++)
+        {
+            if (activeRenderers[i] != null)
+                activeRenderers[i].enabled = visible;
+        }
+    }
+
+    void OnDisable()
+    {
+        StopBlink();
     }
 }

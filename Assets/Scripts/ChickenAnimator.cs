@@ -32,18 +32,21 @@ public class ChickenAnimator : MonoBehaviour
     private float peakTurnYaw;
     private float currentTurnYaw;
 
+    // Runs once at the start: finds components, listens for lane turns, and plays the starting animation
     void Start()
     {
         movement = GetComponent<PlayerMovement>();
         if (movement != null)
-            movement.OnTurn += HandleTurn;
+            movement.OnTurn += HandleTurn; // listen for left/right lane switches
 
+        // Auto-find the 3D chicken child if not assigned in the Inspector
         if (modelRoot == null)
             modelRoot = transform.Find("ChickenModel");
 
         if (modelRoot == null)
             return;
 
+        // Support either Legacy Animation or modern Animator (Mecanim)
         legacyAnim = modelRoot.GetComponentInChildren<Animation>(true);
         mecanimAnimator = modelRoot.GetComponentInChildren<Animator>(true);
 
@@ -56,14 +59,17 @@ public class ChickenAnimator : MonoBehaviour
             ConfigureLegacyClip("jump", WrapMode.ClampForever, 1f);
         }
 
+        // Start running or idling immediately on frame 1
         PlayAnimation(movement != null && movement.playerSpeed > 0.1f ? "run" : "idle", immediate: true);
     }
 
+    // Runs every frame: picks the current animation clip and updates turn + lean rotation
     void Update()
     {
         if (movement == null || modelRoot == null)
             return;
 
+        // Pick animation based on whether the chicken is jumping, falling, running, or idle
         string targetClip;
         if (!movement.IsGrounded)
         {
@@ -80,7 +86,7 @@ public class ChickenAnimator : MonoBehaviour
 
         PlayAnimation(targetClip, immediate: false);
 
-        // Turn left/right then smoothly look back forward
+        // Turn left/right then smoothly look back forward (3 phases: turn in -> hold -> return)
         if (turnTimer >= 0f)
         {
             turnTimer += Time.deltaTime;
@@ -90,28 +96,32 @@ public class ChickenAnimator : MonoBehaviour
 
             if (turnTimer < inEnd)
             {
+                // Phase 1: quickly turn toward left (-45°) or right (+45°)
                 float t = Mathf.Clamp01(turnTimer / inEnd);
-                float eased = 1f - (1f - t) * (1f - t); // snappy ease-out toward the side
+                float eased = 1f - (1f - t) * (1f - t);
                 currentTurnYaw = Mathf.Lerp(startTurnYaw, peakTurnYaw, eased);
             }
             else if (turnTimer < holdEnd)
             {
+                // Phase 2: briefly hold the side look
                 currentTurnYaw = peakTurnYaw;
             }
             else if (turnTimer < totalEnd)
             {
+                // Phase 3: smoothly rotate back to facing forward (0°)
                 float t = Mathf.Clamp01((turnTimer - holdEnd) / (totalEnd - holdEnd));
-                float eased = Mathf.SmoothStep(0f, 1f, t); // smooth return to facing forward
+                float eased = Mathf.SmoothStep(0f, 1f, t);
                 currentTurnYaw = Mathf.Lerp(peakTurnYaw, 0f, eased);
             }
             else
             {
+                // Finished turning: reset to straight forward
                 currentTurnYaw = 0f;
                 turnTimer = -1f;
             }
         }
 
-        // Subtle side lean synced with turn & lane switch
+        // Subtle side lean (banking) synced with the turn and lane switch
         float targetBank = 0f;
         if (turnLookAngle > 0.01f && Mathf.Abs(currentTurnYaw) > 0.01f)
             targetBank = Mathf.Clamp(currentTurnYaw / turnLookAngle, -1f, 1f);
@@ -119,6 +129,8 @@ public class ChickenAnimator : MonoBehaviour
             targetBank = Mathf.Clamp(movement.LateralVelocity / movement.horizontalSpeed, -1f, 1f);
 
         currentBank = Mathf.Lerp(currentBank, targetBank, bankSmooth * Time.deltaTime);
+
+        // Apply Y-axis turn look and Z-axis side lean to the 3D chicken model
         modelRoot.localRotation = Quaternion.Euler(
             0f,
             facingYawOffset + currentTurnYaw,
@@ -126,19 +138,22 @@ public class ChickenAnimator : MonoBehaviour
         );
     }
 
+    // Cleans up the OnTurn event listener when the player is destroyed
     void OnDestroy()
     {
         if (movement != null)
             movement.OnTurn -= HandleTurn;
     }
 
+    // Called by PlayerMovement when switching lanes (-1 = left, +1 = right) to start the turn animation
     void HandleTurn(int direction)
     {
-        startTurnYaw = currentTurnYaw;
+        startTurnYaw = currentTurnYaw;       // blend smoothly from current angle (no snap)
         peakTurnYaw = direction * turnLookAngle;
         turnTimer = 0f;
     }
 
+    // Configures loop mode and playback speed for a Legacy Animation clip
     void ConfigureLegacyClip(string clipName, WrapMode wrapMode, float speed)
     {
         if (legacyAnim == null)
@@ -152,10 +167,11 @@ public class ChickenAnimator : MonoBehaviour
         state.speed = speed;
     }
 
+    // Plays or smoothly crossfades to the requested animation clip
     void PlayAnimation(string clipName, bool immediate)
     {
         if (clipName == currentClip)
-            return;
+            return; // already playing this clip
 
         if (legacyAnim != null)
         {
@@ -177,7 +193,7 @@ public class ChickenAnimator : MonoBehaviour
         {
             int stateHash = Animator.StringToHash(clipName);
             if (!mecanimAnimator.HasState(0, stateHash))
-                return;
+                return; // skip if this state does not exist in the Animator Controller
 
             if (immediate)
                 mecanimAnimator.Play(stateHash, 0, 0f);
@@ -188,6 +204,7 @@ public class ChickenAnimator : MonoBehaviour
         }
     }
 
+    // Picks a fallback Legacy Animation clip if the desired clip is missing
     string ResolveLegacyClip(string desired)
     {
         if (legacyAnim.GetClip(desired) != null)
