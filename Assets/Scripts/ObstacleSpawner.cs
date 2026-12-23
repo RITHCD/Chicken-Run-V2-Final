@@ -17,9 +17,9 @@ public class ObstacleSpawner : MonoBehaviour
     public class Level
     {
         public string name;
-        public float startTime;                       // seconds of running when this level begins
+        public float startTime;                       // sec of running when this level begins
         public float speed;                           // chicken speed
-        public float rowSeconds;                      // seconds between obstacle rows (bigger = easier)
+        public float rowSeconds;                      // sec between obstacle rows (bigger = easier)
         [Range(0f, 1f)] public float twoChance;       // chance of 2 obstacles in one row
     }
 
@@ -31,11 +31,12 @@ public class ObstacleSpawner : MonoBehaviour
         new Level { name = "HARD",   startTime = 75f,  speed = 25f, rowSeconds = 1.5f, twoChance = 0.4f },
         new Level { name = "EXTREME",startTime = 130f, speed = 32f, rowSeconds = 1.2f, twoChance = 0.55f },
     };
-    public float speedUpRate = 1.5f;      // how fast speed rises to the target
-    public float endlessSpeedUp = 0.2f;   // after the last level, extra speed every second
+    public float speedUpRate = 1.5f;      //  speed rises to the target
+    public float endlessSpeedUp = 0.2f;   //  extra speed every second
 
     [Header("The longer you run, the harder it gets")]
-    public float speedMultiplier = 1.25f;        // makes every level faster (1 = same as before)
+    public float startSpeed = 35f;               // speed at the very start (try 30 to 40)
+    public float speedMultiplier = 1.25f;        // makes the level jumps bigger (1 = same as before)
     public float extraSpeedPerSecond = 0.2f;     // extra speed added for every second of running
     public float speedCap = 120f;                // top speed. Set 0 for NO limit (not safe)
     public float rowSecondsMin = 1.1f;           // fastest obstacle rhythm (keep above 1 so the player can switch lane)
@@ -52,7 +53,7 @@ public class ObstacleSpawner : MonoBehaviour
     void Start()
     {
         movement = player.GetComponent<PlayerMovement>();
-        movement.playerSpeed = levels[0].speed * speedMultiplier;
+        movement.playerSpeed = startSpeed;
 
         centerX = player.position.x;
         groundY = player.position.y;
@@ -72,7 +73,7 @@ public class ObstacleSpawner : MonoBehaviour
         Level now = levels[level];
 
         // ----- speed: gets faster the longer you run -----
-        float target = now.speed * speedMultiplier + runTime * extraSpeedPerSecond;
+        float target = startSpeed + (now.speed - levels[0].speed) * speedMultiplier + runTime * extraSpeedPerSecond;
         if (level == levels.Length - 1)
             target += Mathf.Max(0f, runTime - now.startTime) * endlessSpeedUp;
         if (speedCap > 0f) target = Mathf.Min(target, speedCap);
