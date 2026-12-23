@@ -96,16 +96,6 @@ public class GameManager : MonoBehaviour
 
     void Update()
     {
-        // TEST: shows in the Console that Esc or P reached this script
-        if (Keyboard.current != null &&
-            (Keyboard.current.escapeKey.wasPressedThisFrame ||
-             Keyboard.current.pKey.wasPressedThisFrame))
-        {
-            Debug.Log("KEY | state=" + State +
-                      " | startPanel=" + (startPanel != null && startPanel.activeInHierarchy) +
-                      " | pausePanel=" + (pausePanel != null && pausePanel.activeInHierarchy));
-        }
-
         // ESC or P to pause and resume
         if (Keyboard.current != null &&
             (Keyboard.current.escapeKey.wasPressedThisFrame ||

@@ -22,7 +22,7 @@ public class FoxChase : MonoBehaviour
 
     [Header("Game Settings")]
     public float catchDelay = 1.5f;
-    public bool testKey = true;
+    public bool testKey = false;
     public bool startChasing = false;
 
     [Header("Sound")]
@@ -42,7 +42,6 @@ public class FoxChase : MonoBehaviour
 
     float foxX, foxY, foxZ, velX;
     float timer, slowTimer, lastHit = -99f, restartTimer;
-    float originalSpeed;
     Animator foxAnimator;
     GameObject chickenModel;
     bool attackPlayed;
@@ -57,9 +56,6 @@ public class FoxChase : MonoBehaviour
             Transform model = player.Find("ChickenModel");
             if (model != null) chickenModel = model.gameObject;
         }
-
-        if (movement != null)
-            originalSpeed = movement.playerSpeed;
 
         fox.SetActive(false);
 
@@ -130,7 +126,7 @@ public class FoxChase : MonoBehaviour
 
             if (movement != null)
             {
-                movement.playerSpeed = originalSpeed * slowFactor;
+                movement.speedMultiplier = slowFactor;
                 slowTimer = slowDuration;
             }
         }
@@ -153,7 +149,7 @@ public class FoxChase : MonoBehaviour
                 movement != null &&
                 state != State.Caught)
             {
-                movement.playerSpeed = originalSpeed;
+                movement.speedMultiplier = 1f;
             }
         }
 
@@ -167,10 +163,14 @@ public class FoxChase : MonoBehaviour
                 if (barkTimer <= 0f)
                     Bark();
 
+                // fox always runs faster than the chicken, so it can catch up
+                float chickenNow = movement != null ? movement.CurrentSpeed : 12f;
+                float catchUpSpeed = Mathf.Max(closeInSpeed, chickenNow + 20f);
+
                 foxZ = Mathf.MoveTowards(
                     foxZ,
                     player.position.z - distanceBehind,
-                    closeInSpeed * dt
+                    catchUpSpeed * dt
                 );
 
                 if (timer <= 0f)
@@ -180,7 +180,7 @@ public class FoxChase : MonoBehaviour
 
             case State.Leaving:
 
-                foxZ += (originalSpeed - leaveSpeed) * dt;
+                foxZ += ((movement != null ? movement.playerSpeed : 12f) - leaveSpeed) * dt;
 
                 if (player.position.z - foxZ > leaveDistance)
                 {

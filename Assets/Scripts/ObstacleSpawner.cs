@@ -1,6 +1,8 @@
 using System.Collections.Generic;
 using UnityEngine;
 
+// Builds obstacles ahead of the chicken AND controls the chicken's speed (levels).
+// The longer the player runs: faster speed, more obstacles, more double rows.
 public class ObstacleSpawner : MonoBehaviour
 {
     public Transform player;              // drag Player
@@ -24,23 +26,33 @@ public class ObstacleSpawner : MonoBehaviour
     [Header("Difficulty (change these in the Inspector)")]
     public Level[] levels =
     {
-        new Level { name = "EASY",   startTime = 0f,   speed = 20f, rowSeconds = 2.8f, twoChance = 0f },
-        new Level { name = "NORMAL", startTime = 30f,  speed = 24f, rowSeconds = 2.0f, twoChance = 0.2f },
-        new Level { name = "HARD",   startTime = 75f,  speed = 28f, rowSeconds = 1.5f, twoChance = 0.4f },
+        new Level { name = "EASY",   startTime = 0f,   speed = 12f, rowSeconds = 2.8f, twoChance = 0f },
+        new Level { name = "NORMAL", startTime = 30f,  speed = 18f, rowSeconds = 2.0f, twoChance = 0.2f },
+        new Level { name = "HARD",   startTime = 75f,  speed = 25f, rowSeconds = 1.5f, twoChance = 0.4f },
         new Level { name = "EXTREME",startTime = 130f, speed = 32f, rowSeconds = 1.2f, twoChance = 0.55f },
     };
-    public float speedUpRate = 1.5f;      // how fast speed rises to the next level
-    public float endlessSpeedUp = 0.2f;   // after the last level, speed added every second (no limit)
+    public float speedUpRate = 1.5f;      // how fast speed rises to the target
+    public float endlessSpeedUp = 0.2f;   // after the last level, extra speed every second
+
+    [Header("The longer you run, the harder it gets")]
+    public float speedMultiplier = 1.25f;        // makes every level faster (1 = same as before)
+    public float extraSpeedPerSecond = 0.2f;     // extra speed added for every second of running
+    public float speedCap = 120f;                // top speed. Set 0 for NO limit (not safe)
+    public float rowSecondsMin = 1.1f;           // fastest obstacle rhythm (keep above 1 so the player can switch lane)
+    public float rowShrinkPerSecond = 0.004f;    // rows come closer in time as you run longer
+    public float maxTwoChance = 0.85f;           // most double rows allowed
+    public float twoChanceGrowPerSecond = 0.002f;// double rows get more common over time
 
     readonly List<GameObject> spawned = new List<GameObject>();
     float nextZ, centerX, groundY, runTime;
     int level;
+    int safeLane = 1;                     // the lane that is always free in the last row
     PlayerMovement movement;
 
     void Start()
     {
         movement = player.GetComponent<PlayerMovement>();
-        movement.playerSpeed = levels[0].speed;
+        movement.playerSpeed = levels[0].speed * speedMultiplier;
 
         centerX = player.position.x;
         groundY = player.position.y;
@@ -59,16 +71,22 @@ public class ObstacleSpawner : MonoBehaviour
         while (level < levels.Length - 1 && runTime >= levels[level + 1].startTime) level++;
         Level now = levels[level];
 
-        float target = now.speed;
+        // ----- speed: gets faster the longer you run -----
+        float target = now.speed * speedMultiplier + runTime * extraSpeedPerSecond;
         if (level == levels.Length - 1)
             target += Mathf.Max(0f, runTime - now.startTime) * endlessSpeedUp;
+        if (speedCap > 0f) target = Mathf.Min(target, speedCap);
         movement.playerSpeed = Mathf.MoveTowards(movement.playerSpeed, target, speedUpRate * Time.deltaTime);
+
+        // ----- obstacles: more rows and more double rows over time -----
+        float rowSeconds = Mathf.Max(rowSecondsMin, now.rowSeconds - runTime * rowShrinkPerSecond);
+        float twoChance = Mathf.Min(maxTwoChance, now.twoChance + runTime * twoChanceGrowPerSecond);
 
         while (nextZ < player.position.z + Mathf.Max(spawnAhead, movement.playerSpeed * 4f))
         {
-            SpawnRow(nextZ);
+            SpawnRow(nextZ, twoChance);
             // gap follows speed, so the player always has time to react
-            nextZ += movement.playerSpeed * now.rowSeconds * Random.Range(0.9f, 1.2f);
+            nextZ += movement.playerSpeed * rowSeconds * Random.Range(0.9f, 1.2f);
         }
 
         for (int i = spawned.Count - 1; i >= 0; i--)
@@ -82,17 +100,27 @@ public class ObstacleSpawner : MonoBehaviour
         }
     }
 
-    void SpawnRow(float z)
+    void SpawnRow(float z, float twoChance)
     {
+        if (obstaclePrefabs == null || obstaclePrefabs.Length == 0) return;
+
+        // The free lane moves at most 1 lane from the last row,
+        // so there is always a way through (one free lane every row).
+        List<int> options = new List<int>();
+        for (int l = Mathf.Max(0, safeLane - 1); l <= Mathf.Min(2, safeLane + 1); l++) options.Add(l);
+        safeLane = options[Random.Range(0, options.Count)];
+
+        List<int> blocked = new List<int>();
+        for (int l = 0; l < 3; l++) if (l != safeLane) blocked.Add(l);
+
         // 1 or 2 obstacles, never all 3 lanes
-        int count = Random.value < levels[level].twoChance ? 2 : 1;
-        List<int> lanes = new List<int> { 0, 1, 2 };
+        int count = Random.value < twoChance ? 2 : 1;
 
         for (int i = 0; i < count; i++)
         {
-            int pick = Random.Range(0, lanes.Count);
-            int lane = lanes[pick];
-            lanes.RemoveAt(pick);
+            int pick = Random.Range(0, blocked.Count);
+            int lane = blocked[pick];
+            blocked.RemoveAt(pick);
 
             GameObject prefab = obstaclePrefabs[Random.Range(0, obstaclePrefabs.Length)];
             Vector3 pos = new Vector3(centerX + (lane - 1) * laneDistance, groundY + yOffset, z);
@@ -106,11 +134,15 @@ public class ObstacleSpawner : MonoBehaviour
         }
     }
 
-    // shows the level name at the top right
+    // shows the level name and speed at the top right
     void OnGUI()
     {
         GUIStyle s = new GUIStyle(GUI.skin.label) { fontSize = 28, fontStyle = FontStyle.Bold, alignment = TextAnchor.UpperRight };
         s.normal.textColor = Color.white;
         GUI.Label(new Rect(Screen.width - 320, 20, 300, 40), levels[level].name, s);
+
+        GUIStyle small = new GUIStyle(s) { fontSize = 20 };
+        float spd = movement != null ? movement.playerSpeed : 0f;
+        GUI.Label(new Rect(Screen.width - 320, 55, 300, 30), "Speed " + Mathf.RoundToInt(spd), small);
     }
 }
