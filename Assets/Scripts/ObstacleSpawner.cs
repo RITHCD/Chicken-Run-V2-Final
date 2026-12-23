@@ -24,12 +24,13 @@ public class ObstacleSpawner : MonoBehaviour
     [Header("Difficulty (change these in the Inspector)")]
     public Level[] levels =
     {
-        new Level { name = "EASY",   startTime = 0f,   speed = 12f, rowSeconds = 2.8f, twoChance = 0f },
-        new Level { name = "NORMAL", startTime = 30f,  speed = 18f, rowSeconds = 2.0f, twoChance = 0.2f },
-        new Level { name = "HARD",   startTime = 75f,  speed = 25f, rowSeconds = 1.5f, twoChance = 0.4f },
+        new Level { name = "EASY",   startTime = 0f,   speed = 20f, rowSeconds = 2.8f, twoChance = 0f },
+        new Level { name = "NORMAL", startTime = 30f,  speed = 24f, rowSeconds = 2.0f, twoChance = 0.2f },
+        new Level { name = "HARD",   startTime = 75f,  speed = 28f, rowSeconds = 1.5f, twoChance = 0.4f },
         new Level { name = "EXTREME",startTime = 130f, speed = 32f, rowSeconds = 1.2f, twoChance = 0.55f },
     };
     public float speedUpRate = 1.5f;      // how fast speed rises to the next level
+    public float endlessSpeedUp = 0.2f;   // after the last level, speed added every second (no limit)
 
     readonly List<GameObject> spawned = new List<GameObject>();
     float nextZ, centerX, groundY, runTime;
@@ -58,9 +59,12 @@ public class ObstacleSpawner : MonoBehaviour
         while (level < levels.Length - 1 && runTime >= levels[level + 1].startTime) level++;
         Level now = levels[level];
 
-        movement.playerSpeed = Mathf.MoveTowards(movement.playerSpeed, now.speed, speedUpRate * Time.deltaTime);
+        float target = now.speed;
+        if (level == levels.Length - 1)
+            target += Mathf.Max(0f, runTime - now.startTime) * endlessSpeedUp;
+        movement.playerSpeed = Mathf.MoveTowards(movement.playerSpeed, target, speedUpRate * Time.deltaTime);
 
-        while (nextZ < player.position.z + spawnAhead)
+        while (nextZ < player.position.z + Mathf.Max(spawnAhead, movement.playerSpeed * 4f))
         {
             SpawnRow(nextZ);
             // gap follows speed, so the player always has time to react

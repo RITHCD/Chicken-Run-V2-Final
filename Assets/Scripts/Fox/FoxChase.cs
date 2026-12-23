@@ -103,12 +103,14 @@ public class FoxChase : MonoBehaviour
         {
             // First obstacle hit: fox appears and chases
             state = State.Chasing;
+            attackPlayed = false;
             timer = recoverTime;
 
             foxX = player.position.x;
             foxZ = player.position.z - startBehind;
 
             fox.SetActive(true);
+            if (foxAnimator != null) foxAnimator.Play("Fox_Run_InPlace", 0, 0f);
             Place();
             Bark();
 

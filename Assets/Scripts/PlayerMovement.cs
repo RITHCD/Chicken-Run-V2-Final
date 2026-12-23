@@ -32,11 +32,12 @@ public class PlayerMovement : MonoBehaviour
     int lane = 1;
     float centerX, startY, velocityY;
 
+    // Properties read by other scripts (CameraFollow, ChickenAnimator, RewardManager)
+    public float CurrentSpeed { get { return playerSpeed * speedMultiplier; } }
     public float CenterX { get { return centerX; } }
     public float GroundY { get { return startY; } }
-
     public bool IsGrounded { get; private set; } = true;
-    public float VerticalVelocity => velocityY;
+    public float VerticalVelocity { get { return velocityY; } }
     public float LateralVelocity { get; private set; }
 
     public event System.Action<int> OnTurn;
@@ -99,6 +100,8 @@ public class PlayerMovement : MonoBehaviour
 }
         }
 
+    void HandleJumpAndGravity()
+    {
         Vector3 pos = transform.position;
         float prevX = pos.x;
 
@@ -119,6 +122,8 @@ public class PlayerMovement : MonoBehaviour
             Debug.Log("JUMP KEY PRESSED!");
 
             velocityY = jumpForce;
+            IsGrounded = false;
+        }
 
             if (jumpAudioSource != null && jumpSound != null)
             {
@@ -194,5 +199,27 @@ public class PlayerMovement : MonoBehaviour
                 p + Vector3.forward * 60f
             );
         }
+
+        float dist = width / 3f;
+        float y = transform.position.y;
+        float z = transform.position.z;
+
+        // Draw the 3 lane lines in yellow
+        Gizmos.color = Color.yellow;
+        DrawForwardLine(cx - dist, y, z); // left lane
+        DrawForwardLine(cx, y, z);        // middle lane
+        DrawForwardLine(cx + dist, y, z); // right lane
+
+        // Draw the 2 road edges in red
+        Gizmos.color = Color.red;
+        DrawForwardLine(cx - width / 2f, y, z); // left edge
+        DrawForwardLine(cx + width / 2f, y, z); // right edge
+    }
+
+    void DrawForwardLine(float x, float y, float z)
+    {
+        Vector3 start = new Vector3(x, y, z);
+        Vector3 end = start + Vector3.forward * 60f;
+        Gizmos.DrawLine(start, end);
     }
 }
