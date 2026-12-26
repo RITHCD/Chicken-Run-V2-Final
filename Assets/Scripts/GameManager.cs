@@ -1,3 +1,4 @@
+
 using TMPro;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -28,7 +29,7 @@ public class GameManager : MonoBehaviour
     public GameObject startPanel;
     public GameObject pausePanel;
     public GameObject gameOverPanel;
-    public GameObject hud;   // parent of Eggs, Score and FOX texts
+    public GameObject hud;
 
     [Header("Score UI")]
     public TMP_Text hudScoreText;
@@ -96,39 +97,49 @@ public class GameManager : MonoBehaviour
 
     void Update()
     {
-        // TEST: shows in the Console that Esc or P reached this script
-        if (Keyboard.current != null &&
-            (Keyboard.current.escapeKey.wasPressedThisFrame ||
-             Keyboard.current.pKey.wasPressedThisFrame))
-        {
-            Debug.Log("KEY | state=" + State +
-                      " | startPanel=" + (startPanel != null && startPanel.activeInHierarchy) +
-                      " | pausePanel=" + (pausePanel != null && pausePanel.activeInHierarchy));
-        }
-
         // ESC or P to pause and resume
-        if (Keyboard.current != null &&
-            (Keyboard.current.escapeKey.wasPressedThisFrame ||
-             Keyboard.current.pKey.wasPressedThisFrame))
+
+        if (
+            Keyboard.current != null &&
+            (
+                Keyboard.current.escapeKey.wasPressedThisFrame ||
+                Keyboard.current.pKey.wasPressedThisFrame
+            )
+        )
         {
             if (pausePanel == null)
-                Debug.LogError("Pause Panel slot is empty on " + name);
+            {
+                Debug.LogError("Pause Panel slot is empty!");
+            }
             else if (pausePanel.activeSelf)
+            {
                 ResumeGame();
+            }
             else
+            {
                 PauseGame();
+            }
         }
 
         if (State != GameState.Playing || player == null)
             return;
 
         // Calculate distance
+
         Distance = Mathf.Max(
             Distance,
             player.transform.position.z - startZ
         );
 
-        // Update complete score
+        // Update icon HUD
+
+        if (RewardManager.Instance != null)
+        {
+            RewardManager.Instance.RefreshHUD(TotalScore);
+        }
+
+        // Keep old score reference working if assigned
+
         if (hudScoreText != null)
             hudScoreText.text = TotalScore.ToString();
     }
@@ -186,13 +197,22 @@ public class GameManager : MonoBehaviour
 
         Time.timeScale = 1f;
 
+        // Start reward spawning
+
+        if (RewardManager.Instance != null)
+        {
+            RewardManager.Instance.BeginGame();
+
+            RewardManager.Instance.RefreshHUD(TotalScore);
+        }
+
         // Start chicken clucking
+
         if (AudioManager.Instance != null)
         {
             AudioManager.Instance.StartChickenCluck();
         }
 
-        // Update score
         if (hudScoreText != null)
             hudScoreText.text = TotalScore.ToString();
     }
@@ -203,17 +223,17 @@ public class GameManager : MonoBehaviour
 
     public void PauseGame()
     {
-        // Don't pause on the start menu or Game Over screen
-        if (startPanel != null && startPanel.activeSelf) return;
-        if (gameOverPanel != null && gameOverPanel.activeSelf) return;
-        if (pausePanel == null) return;
+        if (State != GameState.Playing)
+            return;
+
+        if (pausePanel == null)
+            return;
 
         pausePanel.SetActive(true);
-        pausePanel.transform.SetAsLastSibling();   // draw on top
+        pausePanel.transform.SetAsLastSibling();
 
         SetHud(false);
 
-        // Stop chicken clucking
         if (AudioManager.Instance != null)
             AudioManager.Instance.StopChickenCluck();
 
@@ -226,6 +246,9 @@ public class GameManager : MonoBehaviour
 
     public void ResumeGame()
     {
+        if (State != GameState.Playing)
+            return;
+
         if (pausePanel == null || !pausePanel.activeSelf)
             return;
 
@@ -235,9 +258,11 @@ public class GameManager : MonoBehaviour
 
         Time.timeScale = 1f;
 
-        // Play chicken clucking again
         if (AudioManager.Instance != null)
             AudioManager.Instance.StartChickenCluck();
+
+        if (RewardManager.Instance != null)
+            RewardManager.Instance.RefreshHUD(TotalScore);
     }
 
     // ------------------------------------------------
@@ -260,9 +285,11 @@ public class GameManager : MonoBehaviour
         SetHud(false);
 
         // Calculate final score
+
         int final = TotalScore;
 
         // Save best score
+
         if (final > BestScore)
         {
             BestScore = final;
@@ -271,33 +298,27 @@ public class GameManager : MonoBehaviour
             PlayerPrefs.Save();
         }
 
-        // Update HUD score
-        if (hudScoreText != null)
-            hudScoreText.text = final.ToString();
-
         // Update Game Over score
+
         if (scoreValueText != null)
             scoreValueText.text = final.ToString();
 
-        // Update best score
         if (bestScoreValueText != null)
             bestScoreValueText.text = BestScore.ToString();
 
         // Show Game Over Panel
+
         if (gameOverPanel != null)
             gameOverPanel.SetActive(true);
 
-        // Stop chicken clucking
         if (AudioManager.Instance != null)
-        {
             AudioManager.Instance.StopChickenCluck();
-        }
 
         Time.timeScale = 0f;
     }
 
     // ------------------------------------------------
-    // RESTART - BACK TO START PANEL
+    // RESTART
     // ------------------------------------------------
 
     public void Restart()
