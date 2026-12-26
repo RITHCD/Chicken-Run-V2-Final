@@ -97,14 +97,11 @@ public class GameManager : MonoBehaviour
 
     void Update()
     {
-        // ESC or P to pause and resume
+        // ESC to pause and resume
 
         if (
             Keyboard.current != null &&
-            (
-                Keyboard.current.escapeKey.wasPressedThisFrame ||
-                Keyboard.current.pKey.wasPressedThisFrame
-            )
+            Keyboard.current.escapeKey.wasPressedThisFrame
         )
         {
             if (pausePanel == null)
@@ -249,7 +246,7 @@ public class GameManager : MonoBehaviour
         if (State != GameState.Playing)
             return;
 
-        if (pausePanel == null || !pausePanel.activeSelf)
+        if (pausePanel == null)
             return;
 
         pausePanel.SetActive(false);
