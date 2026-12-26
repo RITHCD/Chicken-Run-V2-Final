@@ -685,8 +685,8 @@ MonoBehaviour:
   player: {fileID: 80723987}
   movement: {fileID: 80723983}
   fox: {fileID: 542954278}
+  foxAnimator: {fileID: 0}
   distanceBehind: 4
-  catchDistance: 1.2
   startBehind: 25
   closeInSpeed: 30
   recoverTime: 10
@@ -2476,30 +2476,6 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 52efdb8788d29fd48a619c3bb875ef83, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::RewardManager
-  eggPrefab: {fileID: 0}
-  goldEggPrefab: {fileID: 0}
-  mysteryBoxPrefab: {fileID: 0}
-  eggPoints: 10
-  goldPoints: 50
-  doubleTime: 10
-  gap: 30
-  spawnAhead: 100
-  eggsPerLine: 5
-  eggSpacing: 3
-  goldChance: 0.15
-  mysteryChance: 0.12
-  yOffset: 0
-  clearZ: 4
-  recheckDistance: 70
-  obstacleNames:
-  - straw
-  - wheelbarrow
-  - fence
-  - hay
-  - barrel
-  - crate
-  pickupRadius: 2
-  pickupHeight: 3
 --- !u!4 &723403337
 Transform:
   m_ObjectHideFlags: 0
@@ -4179,7 +4155,7 @@ GameObject:
   - component: {fileID: 1082337259}
   - component: {fileID: 1082337258}
   m_Layer: 5
-  m_Name: Main Menu Button
+  m_Name: Setting Button
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -4201,8 +4177,8 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
-  m_AnchoredPosition: {x: -18, y: -139}
-  m_SizeDelta: {x: 400, y: 300}
+  m_AnchoredPosition: {x: -29, y: -139}
+  m_SizeDelta: {x: 420, y: 190}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &1082337258
 MonoBehaviour:
@@ -4292,7 +4268,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: 21300000, guid: 8ba478318f90bf14f912edf9690f0d4f, type: 3}
+  m_Sprite: {fileID: 21300000, guid: d920fe548d37533439cb48ce017114e6, type: 3}
   m_Type: 0
   m_PreserveAspect: 0
   m_FillCenter: 1
@@ -4862,6 +4838,7 @@ MonoBehaviour:
     rowSeconds: 1.2
     twoChance: 0.55
   speedUpRate: 1.5
+  endlessSpeedUp: 0.2
 --- !u!4 &1414933775
 Transform:
   m_ObjectHideFlags: 0
@@ -5616,7 +5593,10 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::GameManager
   player: {fileID: 80723983}
   startPanel: {fileID: 1165166734}
+  pausePanel: {fileID: 0}
   gameOverPanel: {fileID: 951194019}
+  hud: {fileID: 0}
+  hudScoreText: {fileID: 0}
   scoreValueText: {fileID: 1049468690}
   bestScoreValueText: {fileID: 123776816}
 --- !u!4 &1713595132
@@ -5757,7 +5737,9 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: Main Menu
+  m_text: 'Setting
+
+'
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: 4d78a608071fc9846880cea5d479c440, type: 2}
   m_sharedMaterial: {fileID: -4833046907775471811, guid: 4d78a608071fc9846880cea5d479c440, type: 2}
@@ -6143,3 +6125,4 @@ SceneRoots:
   - {fileID: 1902028046}
   - {fileID: 1341942025}
   - {fileID: 760596768}
+  - {fileID: 1713595132}

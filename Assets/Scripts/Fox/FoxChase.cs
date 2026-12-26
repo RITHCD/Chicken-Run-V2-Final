@@ -1,3 +1,4 @@
+
 using UnityEngine;
 
 public class FoxChase : MonoBehaviour
@@ -5,6 +6,9 @@ public class FoxChase : MonoBehaviour
     public Transform player;
     public PlayerMovement movement;
     public GameObject fox;
+
+    [Header("Fox Animation")]
+    public Animator foxAnimator;
 
     [Header("Fox Settings")]
     public float distanceBehind = 4f;
@@ -25,8 +29,9 @@ public class FoxChase : MonoBehaviour
     public bool startChasing = false;
 
     [Header("Sound")]
-    public float barkInterval = 2.5f;   // seconds between barks while chasing
-    float barkTimer;
+    public float barkInterval = 2.5f;
+
+    private float barkTimer;
 
     enum State
     {
@@ -50,13 +55,17 @@ public class FoxChase : MonoBehaviour
         if (movement != null)
             originalSpeed = movement.playerSpeed;
 
+        // Automatically find fox Animator
+        if (foxAnimator == null)
+            foxAnimator = fox.GetComponentInChildren<Animator>();
+
         fox.SetActive(false);
 
         if (startChasing)
             BeginChase();
     }
 
-    // Called when the player clicks Play
+    // Called when player clicks Play
     public void BeginChase()
     {
         if (state != State.Hidden)
@@ -69,11 +78,12 @@ public class FoxChase : MonoBehaviour
         foxZ = player.position.z - startBehind;
 
         fox.SetActive(true);
+
         Place();
         Bark();
     }
 
-    // Called when the chicken hits an obstacle
+    // Called when chicken hits an obstacle
     public void PlayerHit()
     {
         if (state == State.Caught || state == State.Finished)
@@ -92,6 +102,7 @@ public class FoxChase : MonoBehaviour
         {
             // Fox catches the chicken
             state = State.Caught;
+
             Bark();
 
             if (movement != null)
@@ -101,19 +112,25 @@ public class FoxChase : MonoBehaviour
         }
         else
         {
-            // First obstacle hit: fox appears and chases
+            // Fox appears and starts chasing
             state = State.Chasing;
-            attackPlayed = false;
             timer = recoverTime;
 
             foxX = player.position.x;
             foxZ = player.position.z - startBehind;
 
             fox.SetActive(true);
-            if (foxAnimator != null) foxAnimator.Play("Fox_Run_InPlace", 0, 0f);
+
+            // Play fox running animation
+            if (foxAnimator != null)
+            {
+                foxAnimator.Play("Fox_Run_InPlace", 0, 0f);
+            }
+
             Place();
             Bark();
 
+            // Slow down chicken temporarily
             if (movement != null)
             {
                 movement.playerSpeed = originalSpeed * slowFactor;
@@ -130,7 +147,7 @@ public class FoxChase : MonoBehaviour
         if (testKey && Input.GetKeyDown(KeyCode.F))
             PlayerHit();
 
-        // Restore chicken speed after slowing down
+        // Restore chicken speed
         if (slowTimer > 0f)
         {
             slowTimer -= dt;
@@ -149,10 +166,13 @@ public class FoxChase : MonoBehaviour
 
                 timer -= dt;
 
+                // Fox barking interval
                 barkTimer -= dt;
+
                 if (barkTimer <= 0f)
                     Bark();
 
+                // Fox follows chicken
                 foxZ = Mathf.MoveTowards(
                     foxZ,
                     player.position.z - distanceBehind,
@@ -178,7 +198,7 @@ public class FoxChase : MonoBehaviour
 
             case State.Caught:
 
-                // Fox approaches the chicken
+                // Fox approaches chicken
                 foxZ = Mathf.MoveTowards(
                     foxZ,
                     player.position.z,
@@ -187,7 +207,7 @@ public class FoxChase : MonoBehaviour
 
                 restartTimer -= dt;
 
-                // Show Game Over instead of reloading scene
+                // Show Game Over
                 if (restartTimer <= 0f)
                 {
                     state = State.Finished;
