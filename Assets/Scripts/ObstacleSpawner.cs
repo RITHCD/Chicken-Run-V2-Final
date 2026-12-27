@@ -107,8 +107,12 @@ public class ObstacleSpawner : MonoBehaviour
     }
 
     // shows the level name at the top right
+        // shows the level name at the top right, only after Play
+        // shows the level name only while the HUD is on screen
     void OnGUI()
     {
+        if (GameObject.Find("HUD") == null) return;
+
         GUIStyle s = new GUIStyle(GUI.skin.label) { fontSize = 28, fontStyle = FontStyle.Bold, alignment = TextAnchor.UpperRight };
         s.normal.textColor = Color.white;
         GUI.Label(new Rect(Screen.width - 320, 20, 300, 40), levels[level].name, s);

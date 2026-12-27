@@ -1,4 +1,3 @@
-
 using UnityEngine;
 using TMPro;
 
@@ -22,27 +21,14 @@ public class RewardManager : MonoBehaviour
     public float spawnAhead = 100f;
     public int eggsPerLine = 5;
     public float eggSpacing = 3f;
-
-    [Range(0f, 1f)]
-    public float goldChance = 0.15f;
-
-    [Range(0f, 1f)]
-    public float mysteryChance = 0.12f;
-
+    [Range(0f, 1f)] public float goldChance = 0.15f;
+    [Range(0f, 1f)] public float mysteryChance = 0.12f;
     public float yOffset = 0f;
     public float clearZ = 4f;
     public float recheckDistance = 70f;
 
     [Header("Obstacle Detection")]
-    public string[] obstacleNames =
-    {
-        "straw",
-        "wheelbarrow",
-        "fence",
-        "hay",
-        "barrel",
-        "crate"
-    };
+    public string[] obstacleNames = { "straw", "wheelbarrow", "fence", "hay", "barrel", "crate" };
 
     [Header("Collecting")]
     public float pickupRadius = 2f;
@@ -63,26 +49,15 @@ public class RewardManager : MonoBehaviour
 
     Transform player;
     PlayerMovement movement;
-
     float nextZ;
-
     string message = "";
     float messageTimer;
-
     bool gameStarted = false;
-
-    // ------------------------------------------------
-    // AWAKE
-    // ------------------------------------------------
 
     void Awake()
     {
         Instance = this;
     }
-
-    // ------------------------------------------------
-    // START
-    // ------------------------------------------------
 
     void Start()
     {
@@ -94,15 +69,9 @@ public class RewardManager : MonoBehaviour
             nextZ = player.position.z + 40f;
         }
 
-        // Hide shield effect initially
         SetShieldEffect(false);
-
         RefreshHUD(0);
     }
-
-    // ------------------------------------------------
-    // BEGIN GAME
-    // ------------------------------------------------
 
     public void BeginGame()
     {
@@ -119,19 +88,10 @@ public class RewardManager : MonoBehaviour
         }
 
         gameStarted = true;
-
         nextZ = player.position.z + 40f;
 
-        RefreshHUD(
-            GameManager.Instance != null
-                ? GameManager.Instance.TotalScore
-                : Score
-        );
+        RefreshHUD(GameManager.Instance != null ? GameManager.Instance.TotalScore : Score);
     }
-
-    // ------------------------------------------------
-    // UPDATE
-    // ------------------------------------------------
 
     void Update()
     {
@@ -139,16 +99,12 @@ public class RewardManager : MonoBehaviour
             return;
 
         if (DoubleLeft > 0f)
-            DoubleLeft = Mathf.Max(
-                0f,
-                DoubleLeft - Time.deltaTime
-            );
+            DoubleLeft = Mathf.Max(0f, DoubleLeft - Time.deltaTime);
 
         if (messageTimer > 0f)
             messageTimer -= Time.deltaTime;
 
         // Spawn rewards ahead of the chicken
-
         while (nextZ < player.position.z + spawnAhead)
         {
             SpawnGroup(nextZ);
@@ -156,7 +112,6 @@ public class RewardManager : MonoBehaviour
         }
 
         // Collect rewards
-
         for (int i = Reward.All.Count - 1; i >= 0; i--)
         {
             Reward r = Reward.All[i];
@@ -167,7 +122,6 @@ public class RewardManager : MonoBehaviour
             Vector3 d = r.transform.position - player.position;
 
             // Destroy rewards far behind
-
             if (d.z < -30f)
             {
                 Destroy(r.gameObject);
@@ -175,7 +129,6 @@ public class RewardManager : MonoBehaviour
             }
 
             // Check obstacles
-
             if (!r.verified && d.z < recheckDistance)
             {
                 r.verified = true;
@@ -188,19 +141,13 @@ public class RewardManager : MonoBehaviour
                 }
             }
 
-            // Check height
-
             if (Mathf.Abs(d.y) > pickupHeight)
                 continue;
 
             d.y = 0f;
 
-            // Check pickup distance
-
             if (d.sqrMagnitude > pickupRadius * pickupRadius)
                 continue;
-
-            // Collect reward
 
             Apply(r.kind);
 
@@ -208,18 +155,8 @@ public class RewardManager : MonoBehaviour
             Destroy(r.gameObject);
         }
 
-        // Refresh icon HUD
-
-        int totalScore = GameManager.Instance != null
-            ? GameManager.Instance.TotalScore
-            : Score;
-
-        RefreshHUD(totalScore);
+        RefreshHUD(GameManager.Instance != null ? GameManager.Instance.TotalScore : Score);
     }
-
-    // ------------------------------------------------
-    // HUD
-    // ------------------------------------------------
 
     public void RefreshHUD(int totalScore)
     {
@@ -230,10 +167,6 @@ public class RewardManager : MonoBehaviour
             scoreText.text = totalScore.ToString();
     }
 
-    // ------------------------------------------------
-    // SPAWNING
-    // ------------------------------------------------
-
     void SpawnGroup(float z)
     {
         int lane = Random.Range(0, 3);
@@ -241,71 +174,35 @@ public class RewardManager : MonoBehaviour
 
         if (roll < mysteryChance)
         {
-            Spawn(
-                mysteryBoxPrefab,
-                Reward.Kind.MysteryBox,
-                lane,
-                z
-            );
+            Spawn(mysteryBoxPrefab, Reward.Kind.MysteryBox, lane, z);
         }
         else if (roll < mysteryChance + goldChance)
         {
-            Spawn(
-                goldEggPrefab,
-                Reward.Kind.GoldEgg,
-                lane,
-                z
-            );
+            Spawn(goldEggPrefab, Reward.Kind.GoldEgg, lane, z);
         }
         else
         {
             for (int i = 0; i < eggsPerLine; i++)
-            {
-                Spawn(
-                    eggPrefab,
-                    Reward.Kind.Egg,
-                    lane,
-                    z + i * eggSpacing
-                );
-            }
+                Spawn(eggPrefab, Reward.Kind.Egg, lane, z + i * eggSpacing);
         }
     }
 
-    void Spawn(
-        GameObject prefab,
-        Reward.Kind kind,
-        int lane,
-        float z
-    )
+    void Spawn(GameObject prefab, Reward.Kind kind, int lane, float z)
     {
         if (prefab == null)
             return;
 
-        float x =
-            movement.CenterX +
-            (lane - 1) * movement.laneDistance;
-
-        Vector3 pos = new Vector3(
-            x,
-            movement.GroundY + yOffset,
-            z
-        );
+        float x = movement.CenterX + (lane - 1) * movement.laneDistance;
+        Vector3 pos = new Vector3(x, movement.GroundY + yOffset, z);
 
         if (Blocked(pos))
             return;
 
-        GameObject g = Instantiate(
-            prefab,
-            pos,
-            prefab.transform.rotation
-        );
+        GameObject g = Instantiate(prefab, pos, prefab.transform.rotation);
 
         // Disable reward colliders
-
         foreach (Collider c in g.GetComponentsInChildren<Collider>())
-        {
             c.enabled = false;
-        }
 
         Reward r = g.GetComponent<Reward>();
 
@@ -315,29 +212,13 @@ public class RewardManager : MonoBehaviour
         r.kind = kind;
     }
 
-    // ------------------------------------------------
-    // OBSTACLE DETECTION
-    // ------------------------------------------------
-
     bool Blocked(Vector3 p)
     {
         Physics.SyncTransforms();
 
-        Vector3 half = new Vector3(
-            movement.laneDistance * 0.5f,
-            20f,
-            clearZ
-        );
+        Vector3 half = new Vector3(movement.laneDistance * 0.5f, 20f, clearZ);
 
-        foreach (
-            Collider c in Physics.OverlapBox(
-                p,
-                half,
-                Quaternion.identity,
-                ~0,
-                QueryTriggerInteraction.Collide
-            )
-        )
+        foreach (Collider c in Physics.OverlapBox(p, half, Quaternion.identity, ~0, QueryTriggerInteraction.Collide))
         {
             if (IsObstacle(c))
                 return true;
@@ -359,11 +240,7 @@ public class RewardManager : MonoBehaviour
 
         Transform t = c.transform;
 
-        for (
-            int i = 0;
-            i < 4 && t != null;
-            i++, t = t.parent
-        )
+        for (int i = 0; i < 4 && t != null; i++, t = t.parent)
         {
             string n = t.name.ToLower();
 
@@ -377,77 +254,45 @@ public class RewardManager : MonoBehaviour
         return false;
     }
 
-    // ------------------------------------------------
-    // POINTS AND SKILLS
-    // ------------------------------------------------
-
     void Apply(Reward.Kind kind)
     {
-        if (
-            kind != Reward.Kind.MysteryBox &&
-            AudioManager.Instance != null
-        )
+        if (AudioManager.Instance != null)
         {
-            AudioManager.Instance.PlayEggSound();
+            if (kind == Reward.Kind.MysteryBox)
+                AudioManager.Instance.PlayMysteryBoxSound();
+            else
+                AudioManager.Instance.PlayEggSound();
         }
 
         if (kind == Reward.Kind.Egg)
         {
             Eggs++;
-
             AddPoints(eggPoints);
         }
         else if (kind == Reward.Kind.GoldEgg)
         {
             Eggs++;
-
-            Show(
-                "Gold Egg! +" +
-                AddPoints(goldPoints)
-            );
+            Show("Gold Egg! +" + AddPoints(goldPoints));
+        }
+        else if (Random.value < 0.5f)
+        {
+            DoubleLeft = doubleTime;
+            Show("Mystery Box: x2 Egg Reward!");
         }
         else
         {
-            // Mystery box
-
-            if (Random.value < 0.5f)
-            {
-                // Double reward
-
-                DoubleLeft = doubleTime;
-
-                Show("Mystery Box: x2 Egg Reward!");
-            }
-            else
-            {
-                // Shield reward
-
-                ShieldOn = true;
-
-                // Activate shield visual effect
-                SetShieldEffect(true);
-
-                Show("Mystery Box: Shield!");
-
-                Debug.Log("SHIELD ACTIVATED!");
-            }
+            ShieldOn = true;
+            SetShieldEffect(true);
+            Show("Mystery Box: Shield!");
         }
     }
 
     int AddPoints(int points)
     {
-        int total = DoubleLeft > 0f
-            ? points * 2
-            : points;
-
+        int total = DoubleLeft > 0f ? points * 2 : points;
         Score += total;
-
         return total;
     }
-
-    // ------------------------------------------------
-    // SHIELD EFFECT
-    // ------------------------------------------------
 
     void SetShieldEffect(bool active)
     {
@@ -455,39 +300,19 @@ public class RewardManager : MonoBehaviour
             return;
 
         if (active)
-        {
             shieldEffect.SetActive(true);
 
-            // Play all child particle systems again
-            ParticleSystem[] particles =
-                shieldEffect.GetComponentsInChildren<ParticleSystem>(true);
-
-            foreach (ParticleSystem ps in particles)
-            {
-                ps.Play(true);
-            }
-        }
-        else
+        foreach (ParticleSystem ps in shieldEffect.GetComponentsInChildren<ParticleSystem>(true))
         {
-            // Stop and clear particles
-            ParticleSystem[] particles =
-                shieldEffect.GetComponentsInChildren<ParticleSystem>(true);
-
-            foreach (ParticleSystem ps in particles)
-            {
-                ps.Stop(
-                    true,
-                    ParticleSystemStopBehavior.StopEmittingAndClear
-                );
-            }
-
-            shieldEffect.SetActive(false);
+            if (active)
+                ps.Play(true);
+            else
+                ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
         }
-    }
 
-    // ------------------------------------------------
-    // BLOCK OBSTACLE HIT
-    // ------------------------------------------------
+        if (!active)
+            shieldEffect.SetActive(false);
+    }
 
     public bool TryBlockHit()
     {
@@ -495,20 +320,10 @@ public class RewardManager : MonoBehaviour
             return false;
 
         ShieldOn = false;
-
-        // Remove shield visual effect
         SetShieldEffect(false);
-
         Show("Shield blocked the hit!");
-
-        Debug.Log("SHIELD BLOCKED THE HIT!");
-
         return true;
     }
-
-    // ------------------------------------------------
-    // MESSAGE
-    // ------------------------------------------------
 
     void Show(string text)
     {
@@ -516,58 +331,31 @@ public class RewardManager : MonoBehaviour
         messageTimer = 2f;
     }
 
-    // ------------------------------------------------
-    // EXTRA HUD INFORMATION
-    // ------------------------------------------------
-
+    // Text under the score boxes
     void OnGUI()
     {
-        if (Time.timeScale == 0f)
-            return;
-
-        if (!gameStarted)
+        if (Time.timeScale == 0f || !gameStarted)
             return;
 
         GUIStyle s = new GUIStyle(GUI.skin.label)
         {
-            fontSize = 28,
+            fontSize = Mathf.RoundToInt(Screen.height * 0.025f),
             fontStyle = FontStyle.Bold
         };
 
         s.normal.textColor = Color.white;
 
-        // Shield
+        float top = Screen.height * 0.17f;    // bigger number = lower
+        float line = Screen.height * 0.035f;  // space between lines
 
         if (ShieldOn)
-        {
-            GUI.Label(
-                new Rect(20, 60, 600, 40),
-                "Shield ON",
-                s
-            );
-        }
-
-        // Double reward
+            GUI.Label(new Rect(20, top, 600, line * 1.5f), "Shield ON", s);
 
         if (DoubleLeft > 0f)
-        {
-            GUI.Label(
-                new Rect(20, 100, 600, 40),
-                "x2 Egg Reward " +
-                Mathf.CeilToInt(DoubleLeft) + "s",
-                s
-            );
-        }
-
-        // Message
+            GUI.Label(new Rect(20, top + line, 600, line * 1.5f),
+                "x2 Egg Reward " + Mathf.CeilToInt(DoubleLeft) + "s", s);
 
         if (messageTimer > 0f)
-        {
-            GUI.Label(
-                new Rect(20, 140, 800, 40),
-                message,
-                s
-            );
-        }
+            GUI.Label(new Rect(20, top + line * 2, 800, line * 1.5f), message, s);
     }
 }
