@@ -1,4 +1,3 @@
-
 using UnityEngine;
 
 public class FoxChase : MonoBehaviour
@@ -12,6 +11,7 @@ public class FoxChase : MonoBehaviour
 
     [Header("Fox Settings")]
     public float distanceBehind = 4f;
+    public float catchDistance = 1.2f;
     public float startBehind = 25f;
     public float closeInSpeed = 30f;
     public float recoverTime = 10f;
@@ -25,7 +25,8 @@ public class FoxChase : MonoBehaviour
 
     [Header("Game Settings")]
     public float catchDelay = 1.5f;
-    public bool testKey = true;
+    public int oneHitFromLevel = 99;  // 99 = never: always two hits
+    public bool testKey = false;
     public bool startChasing = false;
 
     [Header("Sound")]
@@ -46,18 +47,25 @@ public class FoxChase : MonoBehaviour
 
     float foxX, foxY, foxZ, velX;
     float timer, slowTimer, lastHit = -99f, restartTimer;
-    float originalSpeed;
+    ObstacleSpawner spawner;
+    GameObject chickenModel;
+    bool attackPlayed;
+    bool startRun;                    // the chase at the start is not a hit
 
     void Start()
     {
         foxY = fox.transform.position.y;
-
-        if (movement != null)
-            originalSpeed = movement.playerSpeed;
+        spawner = FindFirstObjectByType<ObstacleSpawner>();
 
         // Automatically find fox Animator
         if (foxAnimator == null)
-            foxAnimator = fox.GetComponentInChildren<Animator>();
+            foxAnimator = fox.GetComponentInChildren<Animator>(true);
+
+        if (player != null)
+        {
+            Transform model = player.Find("ChickenModel");
+            if (model != null) chickenModel = model.gameObject;
+        }
 
         fox.SetActive(false);
 
@@ -71,14 +79,16 @@ public class FoxChase : MonoBehaviour
         if (state != State.Hidden)
             return;
 
+        startRun = true;
         state = State.Chasing;
+        attackPlayed = false;
         timer = recoverTime;
 
         foxX = player.position.x;
         foxZ = player.position.z - startBehind;
 
         fox.SetActive(true);
-
+        PlayRunAnimation();
         Place();
         Bark();
     }
@@ -94,15 +104,27 @@ public class FoxChase : MonoBehaviour
 
         lastHit = Time.time;
 
-        bool foxNear = state == State.Chasing ||
+        bool foxNear = !startRun && (state == State.Chasing ||
                        (state == State.Leaving &&
-                       player.position.z - foxZ < 15f);
+                       player.position.z - foxZ < 15f));
+        startRun = false;
 
-        if (foxNear)
+        bool oneHit = spawner != null && spawner.CurrentLevel >= oneHitFromLevel;
+
+        if (foxNear || oneHit)
         {
+            // Bring the fox in if it was not already close
+            if (!foxNear)
+            {
+                foxX = player.position.x;
+                foxZ = player.position.z - 10f;
+                fox.SetActive(true);
+                Place();
+            }
+
             // Fox catches the chicken
             state = State.Caught;
-
+            attackPlayed = false;
             Bark();
 
             if (movement != null)
@@ -120,20 +142,14 @@ public class FoxChase : MonoBehaviour
             foxZ = player.position.z - startBehind;
 
             fox.SetActive(true);
-
-            // Play fox running animation
-            if (foxAnimator != null)
-            {
-                foxAnimator.Play("Fox_Run_InPlace", 0, 0f);
-            }
-
+            PlayRunAnimation();
             Place();
             Bark();
 
             // Slow down chicken temporarily
             if (movement != null)
             {
-                movement.playerSpeed = originalSpeed * slowFactor;
+                movement.speedMultiplier = slowFactor;
                 slowTimer = slowDuration;
             }
         }
@@ -156,7 +172,7 @@ public class FoxChase : MonoBehaviour
                 movement != null &&
                 state != State.Caught)
             {
-                movement.playerSpeed = originalSpeed;
+                movement.speedMultiplier = 1f;
             }
         }
 
@@ -172,11 +188,14 @@ public class FoxChase : MonoBehaviour
                 if (barkTimer <= 0f)
                     Bark();
 
-                // Fox follows chicken
+                // Fox runs faster than the chicken, so it can catch up
+                float chickenNow = movement != null ? movement.CurrentSpeed : 12f;
+                float catchUpSpeed = Mathf.Max(closeInSpeed, chickenNow + 20f);
+
                 foxZ = Mathf.MoveTowards(
                     foxZ,
                     player.position.z - distanceBehind,
-                    closeInSpeed * dt
+                    catchUpSpeed * dt
                 );
 
                 if (timer <= 0f)
@@ -186,7 +205,7 @@ public class FoxChase : MonoBehaviour
 
             case State.Leaving:
 
-                foxZ += (originalSpeed - leaveSpeed) * dt;
+                foxZ += ((movement != null ? movement.CurrentSpeed : 12f) - leaveSpeed) * dt;
 
                 if (player.position.z - foxZ > leaveDistance)
                 {
@@ -198,12 +217,22 @@ public class FoxChase : MonoBehaviour
 
             case State.Caught:
 
-                // Fox approaches chicken
+                // Fox approaches the chicken
+                float catchZ = player.position.z - catchDistance;
+
                 foxZ = Mathf.MoveTowards(
                     foxZ,
-                    player.position.z,
+                    catchZ,
                     40f * dt
                 );
+
+                // Pounce/attack once the fox reaches the chicken
+                if (!attackPlayed && Mathf.Abs(foxZ - catchZ) < 0.5f)
+                {
+                    attackPlayed = true;
+                    if (chickenModel != null) chickenModel.SetActive(false);
+                    if (foxAnimator != null) foxAnimator.CrossFade("Fox_Attack_Paws", 0.08f);
+                }
 
                 restartTimer -= dt;
 
@@ -213,15 +242,9 @@ public class FoxChase : MonoBehaviour
                     state = State.Finished;
 
                     if (GameManager.Instance != null)
-                    {
                         GameManager.Instance.GameOver();
-                    }
                     else
-                    {
-                        Debug.LogError(
-                            "GameManager.Instance is missing!"
-                        );
-                    }
+                        Debug.LogError("GameManager.Instance is missing!");
                 }
 
                 break;
@@ -229,6 +252,12 @@ public class FoxChase : MonoBehaviour
 
         if (state != State.Hidden)
             Place();
+    }
+
+    void PlayRunAnimation()
+    {
+        if (foxAnimator != null)
+            foxAnimator.Play("Fox_Run_InPlace", 0, 0f);
     }
 
     void Bark()
@@ -248,11 +277,7 @@ public class FoxChase : MonoBehaviour
             0.15f
         );
 
-        fox.transform.position = new Vector3(
-            foxX,
-            foxY,
-            foxZ
-        );
+        fox.transform.position = new Vector3(foxX, foxY, foxZ);
     }
 
     void OnGUI()
@@ -273,17 +298,8 @@ public class FoxChase : MonoBehaviour
         Rect r = new Rect(0, 20, Screen.width, 50);
 
         if (state == State.Chasing)
-        {
-            GUI.Label(
-                r,
-                "FOX! Stay safe for " +
-                Mathf.CeilToInt(timer) + "s",
-                s
-            );
-        }
+            GUI.Label(r, "FOX! Stay safe for " + Mathf.CeilToInt(timer) + "s", s);
         else if (state == State.Caught)
-        {
             GUI.Label(r, "The fox caught you!", s);
-        }
     }
 }

@@ -1,15 +1,9 @@
-
 using UnityEngine;
 
 public class PlayerMovement : MonoBehaviour
 {
     public float playerSpeed = 12;
     [HideInInspector] public float speedMultiplier = 1f;
-
-    public float CurrentSpeed
-    {
-        get { return playerSpeed * speedMultiplier; }
-    }
 
     public float horizontalSpeed = 10;
     public float jumpForce = 22f;
@@ -31,12 +25,14 @@ public class PlayerMovement : MonoBehaviour
     public float laneDistance;
 
     private int lane = 1;
+    private int lastLane = 1;
 
     private float centerX;
     private float startY;
     private float velocityY;
 
     // Properties used by other scripts
+    public float CurrentSpeed { get { return playerSpeed * speedMultiplier; } }
     public float CenterX { get { return centerX; } }
     public float GroundY { get { return startY; } }
 
@@ -45,6 +41,15 @@ public class PlayerMovement : MonoBehaviour
     public float VerticalVelocity { get { return velocityY; } }
 
     public float LateralVelocity { get; private set; }
+
+    public bool IsMovingBetweenLanes
+    {
+        get
+        {
+            float targetX = centerX + (lane - 1) * laneDistance;
+            return Mathf.Abs(transform.position.x - targetX) > 0.15f;
+        }
+    }
 
     public event System.Action<int> OnTurn;
 
@@ -88,6 +93,7 @@ public class PlayerMovement : MonoBehaviour
         // Detect lane change
         if (lane != previousLane)
         {
+            lastLane = previousLane;
             int direction = lane > previousLane ? 1 : -1;
 
             OnTurn?.Invoke(direction);
@@ -111,6 +117,24 @@ public class PlayerMovement : MonoBehaviour
         HandleJumpAndGravity();
     }
 
+    public bool TryBounceBackFromSideHit(float obstacleCenterX)
+    {
+        float currentLaneX = centerX + (lane - 1) * laneDistance;
+        float prevLaneX = centerX + (lastLane - 1) * laneDistance;
+
+        if (IsMovingBetweenLanes &&
+            lastLane != lane &&
+            Mathf.Abs(obstacleCenterX - currentLaneX) < Mathf.Abs(obstacleCenterX - prevLaneX))
+        {
+            int direction = lastLane > lane ? 1 : -1;
+            lane = lastLane;
+            OnTurn?.Invoke(direction);
+            return true;
+        }
+
+        return false;
+    }
+
     void HandleJumpAndGravity()
     {
         Vector3 pos = transform.position;
@@ -132,8 +156,6 @@ public class PlayerMovement : MonoBehaviour
              Input.GetKeyDown(KeyCode.W) ||
              Input.GetKeyDown(KeyCode.UpArrow)))
         {
-            Debug.Log("JUMP KEY PRESSED!");
-
             velocityY = jumpForce;
             IsGrounded = false;
 
@@ -141,7 +163,6 @@ public class PlayerMovement : MonoBehaviour
             if (jumpAudioSource != null && jumpSound != null)
             {
                 jumpAudioSource.PlayOneShot(jumpSound);
-                Debug.Log("JUMP SOUND PLAYING!");
             }
             else
             {
@@ -151,7 +172,6 @@ public class PlayerMovement : MonoBehaviour
 
         // Gravity
         velocityY -= gravity * Time.deltaTime;
-
         pos.y += velocityY * Time.deltaTime;
 
         // Stop player from falling below ground
@@ -184,20 +204,17 @@ public class PlayerMovement : MonoBehaviour
         }
 
         float dist = w / 3f;
-
         float y = transform.position.y;
         float z = transform.position.z;
 
         // Three lane lines
         Gizmos.color = Color.yellow;
-
         DrawForwardLine(cx - dist, y, z);
         DrawForwardLine(cx, y, z);
         DrawForwardLine(cx + dist, y, z);
 
         // Two road edges
         Gizmos.color = Color.red;
-
         DrawForwardLine(cx - w / 2f, y, z);
         DrawForwardLine(cx + w / 2f, y, z);
     }

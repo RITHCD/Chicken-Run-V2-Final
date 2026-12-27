@@ -15,6 +15,7 @@ public class RewardManager : MonoBehaviour
     public int eggPoints = 10;
     public int goldPoints = 50;
     public float doubleTime = 10f;
+    public float shieldTime = 10f;       // shield disappears after this many seconds
 
     [Header("Spawning")]
     public float gap = 30f;
@@ -44,7 +45,8 @@ public class RewardManager : MonoBehaviour
     // Reward data
     public int Eggs { get; private set; }
     public int Score { get; private set; }
-    public bool ShieldOn { get; private set; }
+    public float ShieldLeft { get; private set; }
+    public bool ShieldOn { get { return ShieldLeft > 0f; } }
     public float DoubleLeft { get; private set; }
 
     Transform player;
@@ -97,6 +99,14 @@ public class RewardManager : MonoBehaviour
     {
         if (!gameStarted || player == null)
             return;
+
+        if (ShieldLeft > 0f)
+        {
+            ShieldLeft = Mathf.Max(0f, ShieldLeft - Time.deltaTime);
+
+            if (ShieldLeft <= 0f)
+                SetShieldEffect(false);
+        }
 
         if (DoubleLeft > 0f)
             DoubleLeft = Mathf.Max(0f, DoubleLeft - Time.deltaTime);
@@ -274,16 +284,20 @@ public class RewardManager : MonoBehaviour
             Eggs++;
             Show("Gold Egg! +" + AddPoints(goldPoints));
         }
-        else if (Random.value < 0.5f)
-        {
-            DoubleLeft = doubleTime;
-            Show("Mystery Box: x2 Egg Reward!");
-        }
         else
         {
-            ShieldOn = true;
-            SetShieldEffect(true);
-            Show("Mystery Box: Shield!");
+            // Mystery box
+            if (Random.value < 0.5f)
+            {
+                DoubleLeft = doubleTime;
+                Show("Mystery Box: x2 Egg Reward!");
+            }
+            else
+            {
+                ShieldLeft = shieldTime;
+                SetShieldEffect(true);
+                Show("Mystery Box: Shield!");
+            }
         }
     }
 
@@ -319,8 +333,9 @@ public class RewardManager : MonoBehaviour
         if (!ShieldOn)
             return false;
 
-        ShieldOn = false;
+        ShieldLeft = 0f;
         SetShieldEffect(false);
+
         Show("Shield blocked the hit!");
         return true;
     }
@@ -349,8 +364,10 @@ public class RewardManager : MonoBehaviour
         float line = Screen.height * 0.035f;  // space between lines
 
         if (ShieldOn)
-            GUI.Label(new Rect(20, top, 600, line * 1.5f), "Shield ON", s);
+            GUI.Label(new Rect(20, top, 600, line * 1.5f),
+                "Shield ON " + Mathf.CeilToInt(ShieldLeft) + "s", s);
 
+        // x2 reward
         if (DoubleLeft > 0f)
             GUI.Label(new Rect(20, top + line, 600, line * 1.5f),
                 "x2 Egg Reward " + Mathf.CeilToInt(DoubleLeft) + "s", s);
