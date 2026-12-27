@@ -26,7 +26,7 @@ RenderSettings:
   m_AmbientIntensity: 1
   m_AmbientMode: 0
   m_SubtractiveShadowColor: {r: 0.42, g: 0.478, b: 0.627, a: 1}
-  m_SkyboxMaterial: {fileID: 10304, guid: 0000000000000000f000000000000000, type: 0}
+  m_SkyboxMaterial: {fileID: 2100000, guid: 6b1689788216e5e45b6b3a1d0c397d2e, type: 2}
   m_HaloStrength: 0.5
   m_FlareStrength: 1
   m_FlareFadeSpeed: 3
@@ -517,6 +517,11 @@ MonoBehaviour:
   hitCooldown: 1
   fallbackSlowFactor: 0.5
   fallbackSlowDuration: 0.6
+  stopPadding: 0.5
+  blinkDuration: 1.2
+  blinkInterval: 0.1
+  sweepMinMove: 0.5
+  checkAhead: 60
 --- !u!1 &99228677
 GameObject:
   m_ObjectHideFlags: 0
@@ -688,6 +693,7 @@ MonoBehaviour:
   fox: {fileID: 542954278}
   foxAnimator: {fileID: 0}
   distanceBehind: 4
+  catchDistance: 1.2
   startBehind: 25
   closeInSpeed: 30
   recoverTime: 10
@@ -697,6 +703,7 @@ MonoBehaviour:
   slowDuration: 1
   hitCooldown: 1
   catchDelay: 1.5
+  oneHitFromLevel: 99
   testKey: 1
   startChasing: 0
   barkInterval: 2.5
@@ -1990,7 +1997,7 @@ Camera:
     height: 1
   near clip plane: 0.3
   far clip plane: 1000
-  field of view: 60
+  field of view: 90.8
   orthographic: 0
   orthographic size: 5
   m_Depth: -1
@@ -2644,33 +2651,6 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 52efdb8788d29fd48a619c3bb875ef83, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::RewardManager
-  eggPrefab: {fileID: 0}
-  goldEggPrefab: {fileID: 0}
-  mysteryBoxPrefab: {fileID: 0}
-  eggPoints: 10
-  goldPoints: 50
-  doubleTime: 10
-  gap: 30
-  spawnAhead: 100
-  eggsPerLine: 5
-  eggSpacing: 3
-  goldChance: 0.15
-  mysteryChance: 0.12
-  yOffset: 0
-  clearZ: 4
-  recheckDistance: 70
-  obstacleNames:
-  - straw
-  - wheelbarrow
-  - fence
-  - hay
-  - barrel
-  - crate
-  pickupRadius: 2
-  pickupHeight: 3
-  eggText: {fileID: 0}
-  scoreText: {fileID: 0}
-  shieldEffect: {fileID: 0}
 --- !u!4 &723403337
 Transform:
   m_ObjectHideFlags: 0
@@ -2704,6 +2684,7 @@ MonoBehaviour:
   eggPoints: 10
   goldPoints: 50
   doubleTime: 10
+  shieldTime: 10
   gap: 30
   spawnAhead: 100
   eggsPerLine: 10
@@ -5623,6 +5604,16 @@ MonoBehaviour:
     twoChance: 0.55
   speedUpRate: 1.5
   endlessSpeedUp: 0.2
+  startSpeed: 35
+  speedMultiplier: 1.25
+  extraSpeedPerSecond: 0.2
+  speedCap: 120
+  obstacleDensity: 1.25
+  extraTwoChance: 0.1
+  rowSecondsMin: 1.1
+  rowShrinkPerSecond: 0.004
+  maxTwoChance: 0.85
+  twoChanceGrowPerSecond: 0.002
 --- !u!4 &1414933775
 Transform:
   m_ObjectHideFlags: 0
