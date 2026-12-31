@@ -35,7 +35,7 @@ Watch our latest gameplay demonstration to see Chicken Run's gameplay, features,
 
 Here is the link:
 
-[Watch Chicken Run Gameplay Demo](https://drive.google.com/file/d/1htsfDLdGvbgd1MUm_h0jfElJmEdEiDPB/view?usp=sharing)
+[Watch Chicken Run Gameplay Demo](https://drive.google.com/file/d/1htsfDLdGvbgd1MUm_h0JfElJmEdEiDPB/view)
 
 ## 6. Download Game
 Download the latest Windows version of Chicken Run using the link below.
