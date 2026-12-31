@@ -26,7 +26,6 @@ The main objective is to survive as long as possible, collect eggs, avoid obstac
 | A / Left Arrow | Move Left |
 | D / Right Arrow | Move Right |
 | W / Space | Jump |
-| S / Down Arrow | Slide |
 | ESC | Pause Game |
 
 ## 5. DEMO
